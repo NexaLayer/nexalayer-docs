@@ -54,6 +54,7 @@
           "en/pricing",
           "en/billing",
           "en/budgets",
+          "en/browser-agent-spend-cap",
           "en/mcp",
           "en/nl-agent",
           "en/examples",
@@ -75,3 +76,4 @@
     ]
   }
 }
+

@@ -11,6 +11,7 @@ NexaLayer is a managed network Session layer for AI agents and browser automatio
 - [Telemetry and health](https://docs.nexalayer.net/en/api/telemetry-health.md)
 - [Billing](https://docs.nexalayer.net/en/billing.md)
 - [Spend limits](https://docs.nexalayer.net/en/budgets.md)
+- [Set a proxy spending cap for a browser agent](https://docs.nexalayer.net/en/browser-agent-spend-cap.md)
 - [MCP server](https://docs.nexalayer.net/en/mcp.md)
 - [For AI agents](https://docs.nexalayer.net/en/agents.md)
 - [Optional: x402 payment track](https://docs.nexalayer.net/en/x402-evaluation.md)
@@ -23,3 +24,4 @@ NexaLayer is a managed network Session layer for AI agents and browser automatio
 - [SLA](https://nexalayer.net/sla.html)
 - [Refund policy](https://nexalayer.net/refund.html)
 - [Status](https://nexalayer.net/status.html)
+
