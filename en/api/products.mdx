@@ -15,7 +15,7 @@ curl "https://api.nexalayer.net/v1/public/products"
 
 It reports openAgent's current product prices and availability with a cache TTL of no more than 60 seconds. Use the authenticated endpoint below for the binding product quote before purchase.
 
-Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 ~11:23 Asia/Singapore, that API showed dynamic **\$0.23/GB**; shared static at **\$0.75**, **\$1.06**, and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change.
+Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 19:50:28 Asia/Singapore, a full pagination (`next_cursor` exhausted, `data.total` 95) showed dynamic **\$0.23/GB** (`dynamic_2`); shared static at **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. No \$0.75 price appeared. The live API is authoritative and inventory can change.
 
 ```bash
 curl "https://api.nexalayer.net/v1/products?type=all" \

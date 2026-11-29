@@ -39,9 +39,25 @@ Paid session creation, spend limits, and the official MCP server (`npx -y @nexal
 
 Browser OS, full workflow orchestration, and broad fingerprint dimensions are still roadmap areas. They are not documented here as generally available public features.
 
+
+## Validation and stop rule
+
+`npm run test:phase0` validates the safe path without creating a paid session:
+
+- Agent registration
+- API key authentication
+- dynamic product listing
+- balance reads
+- transaction reads
+- the `backend_ready=true` gate
+
+`npm run test:phase0:real` is the real paid-session path. Use it only in controlled environments with low balance. It creates one dynamic session, polls until active, checks `proxy.full_url`, reports telemetry, reads health and billing, then cleans up. The API includes `proxy.full_url` only when that poll sets `include_credentials=true`.
+
+If the real path fails because the underlying dynamic account is unavailable, supplier inventory is missing, or backend sync failed, stop retrying and investigate the resource backend. Do not repeatedly create paid sessions hoping one succeeds.
+
 ## Suggested reading order
 
-1. [Quickstart](/en/quick-start)
+1. [Quickstart](/en/quickstart)
 2. [Session Layer](/en/concepts/session-layer)
 3. [Authentication](/en/api/authentication)
 4. [Session API](/en/api/sessions)

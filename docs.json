@@ -13,34 +13,10 @@
   "navigation": {
     "groups": [
       {
-        "group": "中文",
-        "pages": [
-          "zh/README",
-          "zh/introduction",
-          "zh/quick-start",
-          "zh/sessions",
-          "zh/telemetry",
-          "zh/health",
-          "zh/playwright-demo",
-          "zh/concepts/session-layer",
-          "zh/api/authentication",
-          "zh/api/products",
-          "zh/api/sessions",
-          "zh/api/telemetry-health",
-          "zh/billing",
-          "zh/nl-agent",
-          "zh/examples",
-          "zh/validation"
-        ]
-      },
-      {
         "group": "English",
         "pages": [
           "en/introduction",
-          "en/quick-start",
-          "en/sessions",
-          "en/telemetry",
-          "en/health",
+          "en/quickstart",
           "en/agents",
           "en/playwright",
           "en/puppeteer",
@@ -56,9 +32,22 @@
           "en/budgets",
           "en/browser-agent-spend-cap",
           "en/mcp",
-          "en/nl-agent",
-          "en/examples",
-          "en/validation"
+          "en/examples"
+        ]
+      },
+      {
+        "group": "中文",
+        "pages": [
+          "zh/README",
+          "zh/introduction",
+          "zh/quick-start",
+          "zh/concepts/session-layer",
+          "zh/api/authentication",
+          "zh/api/products",
+          "zh/api/sessions",
+          "zh/api/telemetry-health",
+          "zh/billing",
+          "zh/examples"
         ]
       },
       {
@@ -74,6 +63,59 @@
         ]
       }
     ]
-  }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/en/introduction"
+    },
+    {
+      "source": "/en/quick-start",
+      "destination": "/en/quickstart"
+    },
+    {
+      "source": "/en/health",
+      "destination": "/en/api/telemetry-health"
+    },
+    {
+      "source": "/en/telemetry",
+      "destination": "/en/api/telemetry-health"
+    },
+    {
+      "source": "/en/sessions",
+      "destination": "/en/api/sessions"
+    },
+    {
+      "source": "/en/nl-agent",
+      "destination": "/en/agents"
+    },
+    {
+      "source": "/en/validation",
+      "destination": "/en/introduction"
+    },
+    {
+      "source": "/zh/health",
+      "destination": "/zh/api/telemetry-health"
+    },
+    {
+      "source": "/zh/telemetry",
+      "destination": "/zh/api/telemetry-health"
+    },
+    {
+      "source": "/zh/sessions",
+      "destination": "/zh/api/sessions"
+    },
+    {
+      "source": "/zh/nl-agent",
+      "destination": "/zh/introduction"
+    },
+    {
+      "source": "/zh/validation",
+      "destination": "/zh/introduction"
+    },
+    {
+      "source": "/zh/playwright-demo",
+      "destination": "/en/playwright"
+    }
+  ]
 }
-
