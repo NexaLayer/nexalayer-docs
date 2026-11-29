@@ -19,7 +19,7 @@ A completed write stores its response for that `Idempotency-Key` for 24 hours. S
 | `INVALID_REFERRAL_CODE` | 400 | `referral_code` could not be decoded. | No | Omit the code or send a valid one. Do not retry the same value. |
 | `ROUTE_NOT_FOUND` | 404 | The method and path are not an API route. | No | Fix the path. Check `error.details.method` and `error.details.path`. |
 | `INSUFFICIENT_BALANCE` | 402 | The account balance cannot cover the charge. | No | Recharge, then retry the paid call with a new idempotency key. Do not retry until the balance covers the quote. |
-| `BUDGET_EXCEEDED` | 402 | The key is paused, or the charge would pass the key or daily spend limit. No session is reserved. | No | Ask the owner to raise the limit, unpause the key, or lower the purchase. Then retry with a new idempotency key. |
+| `BUDGET_EXCEEDED` | 402 | The per-key or daily spend cap would be exceeded, or the key is already paused by the owner. No order was placed. Exceeding a cap never pauses the key automatically. | No | Do not retry. Read `GET /account/budget`. If `paused` is true, ask the owner to unpause. Otherwise ask the owner to raise the cap or lower the purchase. After the owner updates the budget, retry with a new idempotency key. |
 | `IDEMPOTENCY_CONFLICT` | 409 | This `Idempotency-Key` was already used for a different request, or that request is still in progress. | Conditional | If the message says the key is in progress, wait and send the same request with the same key. If it was used for a different path or body, choose a new key. Do not change the body and keep the old key. |
 | `RATE_LIMIT_EXCEEDED` | 429 | The caller exceeded the per-minute limit. | Yes | Wait for `error.details.retry_after` or the `Retry-After` header, then retry the same request. |
 | `TRIAL_NOT_ELIGIBLE` | 429 | This email, network, or installation cannot receive another automatic trial credit. | No | Stop requesting a trial. Use the existing API key or recharge. |
@@ -36,3 +36,4 @@ A completed write stores its response for that `Idempotency-Key` for 24 hours. S
 `PRICE_MISMATCH` details include `displayed_price_cny` and `upstream_price_cny` when the gateway compared those amounts. Treat either difference as a stale quote.
 
 For the full field list, use the [API reference](/api-reference/openapi).
+

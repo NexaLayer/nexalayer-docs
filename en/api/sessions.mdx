@@ -16,14 +16,14 @@ curl -X POST "https://api.nexalayer.net/v1/sessions" \
   -H "Idempotency-Key: create-session-001" \
   -d '{
     "session_type": "dynamic",
-    "product_no": "dynamic_dyn3",
+    "product_no": "dynamic_2",
     "quantity": 0.25,
     "protocol": "socks5",
     "rotation_mode": "on_demand"
   }'
 ```
 
-For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase.
+For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase. Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products`. Examples use `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change.
 
 If the supplier price changed since that read, create returns HTTP 409 [`PRICE_MISMATCH`](/en/errors). No order is placed. Read prices again and retry with the new quote and a new `Idempotency-Key`. `POST /sessions` does not accept `include_credentials`; the accepted response is `status=creating` and does not include proxy credentials.
 
@@ -90,3 +90,4 @@ curl -X DELETE "https://api.nexalayer.net/v1/sessions/$SID" \
 
 Every automation workflow should terminate sessions it no longer needs.
 Early termination releases the underlying resource; session management is free for now, and static resources are not automatically refunded by default.
+

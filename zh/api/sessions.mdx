@@ -5,7 +5,7 @@ description: 创建、查询、轮换、续费和终止 NexaLayer Session。
 
 # Session API
 
-Session API 是 NexaLayer 的核心。写操作建议携带 `Idempotency-Key`。
+Session API 是 NexaLayer 的核心。写操作建议携带 `Idempotency-Key`。创建前请用 `GET https://api.nexalayer.net/v1/public/products` 核对 `product_no`。示例使用 `dynamic_2`（2026-11-29 时在现网目录中），库存可能变化。
 
 ## 创建 Session
 
@@ -16,7 +16,7 @@ curl -X POST "https://api.nexalayer.net/v1/sessions" \
   -H "Idempotency-Key: create-session-001" \
   -d '{
     "session_type": "dynamic",
-    "product_no": "dynamic_dyn3",
+    "product_no": "dynamic_2",
     "quantity": 0.25,
     "protocol": "socks5",
     "rotation_mode": "on_demand"
@@ -88,3 +88,4 @@ curl -X DELETE "https://api.nexalayer.net/v1/sessions/$SID" \
 
 所有脚本都应该在清理步骤终止不再使用的 Session。
 提前终止只释放底层资源；Session 管理暂时免费，Static 资源提前终止默认不自动退款。
+

@@ -5,7 +5,7 @@ description: 查询动态和静态网络资源产品，并选择适合 Session �
 
 # 产品
 
-以下为发布期价格，可能调整，以线上 API 为准：动态代理 **\$0.23/GB**，共享静态代理 **\$1.05/月起**，独享静态代理 **\$1.43–\$5.86/月**。USD 价格会随有效汇率变化，购买前应以 `/public/products` 或登录后的 `/products` 返回值为准。
+公开价格以线上接口 `GET https://api.nexalayer.net/v1/public/products` 为准。截至 2026-11-29 约 11:23（Asia/Singapore），该接口显示：动态代理 **\$0.23/GB**；共享静态 **\$0.75**、**\$1.06**、**\$2.72/月**；独享静态 **\$1.43–\$5.88/月**。库存与价格可能变化，购买前应以当时接口或 `/public/products`、登录后的 `/products` 返回值为准。
 
 产品列表用于选择创建 Session 时的 `product_no`。
 
@@ -44,3 +44,4 @@ curl "https://api.nexalayer.net/v1/products?type=all" \
 - 批量抓取、失败后可换出口：选 `dynamic`
 - 账号登录、长期保活、固定地区：选 `static`
 - 不确定时先从低额度 dynamic Session 开始，配合遥测和 health 判断效果
+

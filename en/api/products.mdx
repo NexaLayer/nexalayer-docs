@@ -15,7 +15,7 @@ curl "https://api.nexalayer.net/v1/public/products"
 
 It reports openAgent's current product prices and availability with a cache TTL of no more than 60 seconds. Use the authenticated endpoint below for the binding product quote before purchase.
 
-Launch pricing, subject to change: **\$0.23/GB** for the dynamic proxy, shared static **from \$1.05/month**, and exclusive static **\$1.43–\$5.86/month**. The live API response is authoritative.
+Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 ~11:23 Asia/Singapore, that API showed dynamic **\$0.23/GB**; shared static at **\$0.75**, **\$1.06**, and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change.
 
 ```bash
 curl "https://api.nexalayer.net/v1/products?type=all" \
@@ -52,3 +52,4 @@ Common fields:
 - choose `dynamic` for high-volume tasks and rotation-friendly jobs
 - choose `static` for account login, long-lived identity, and fixed-region automation
 - when unsure, start with a low-volume dynamic session and use telemetry plus health data to evaluate the fit
+
