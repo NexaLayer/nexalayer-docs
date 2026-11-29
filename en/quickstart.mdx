@@ -53,8 +53,10 @@ Use the returned `product_no` when creating a session. Dynamic products work wel
 
 ## 3. Create a dynamic session
 
+Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products` at purchase time. This example uses `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change.
+
 ```bash
-PRODUCT_NO="dynamic_dyn3"
+PRODUCT_NO="dynamic_2"
 
 curl -X POST "$BASE_URL/sessions" \
   -H "Content-Type: application/json" \
@@ -149,3 +151,4 @@ curl -X DELETE "$BASE_URL/sessions/$SID" \
 ```
 
 Automation scripts should clean up sessions in a `finally` block or shutdown hook.
+
