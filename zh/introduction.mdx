@@ -39,6 +39,60 @@ X-API-Key: ak_your_key
 
 浏览器 OS、完整 Workflow 编排和大规模指纹维度仍属于产品路线中的扩展方向，本文档不会把它们写成已经可用的公开能力。
 
+
+## 自然语言 Agent
+
+NexaLayer 的 NL Agent 是受控自然语言操作入口。它把用户输入解析成有限意图，再映射到明确的业务能力和 API。
+
+### 设计原则
+
+- 只执行受支持的资源操作，不做开放式聊天
+- 关键动作需要确认
+- 意图先映射到 Capability，再调用 API，避免语义错配
+- 结果会保留上下文，支持“选第 2 个”“开通这个”这类跟进指令
+- 含具体 IP 的输入优先走单 IP 查询，避免误路由到列表查询
+
+### 典型流程
+
+```text
+用户输入
+  -> Intent 识别
+  -> Capability 映射
+  -> 参数抽取和确认
+  -> Executor 调用 API
+  -> Formatter 输出自然语言结果
+```
+
+### 示例
+
+```text
+用户：美国有哪些动态产品？
+系统：返回产品列表并保存为 lastResult。
+
+用户：帮我挑两个库存高的
+系统：从上次结果中排序并推荐两个。
+
+用户：开通第一个
+系统：请求确认，确认后创建 Session。
+```
+
+NL Agent 适合控制台和辅助操作，但脚本化生产接入仍建议直接使用 REST API。
+
+## 验证与停止规则
+
+`npm run test:phase0` 用于安全验证，不创建付费 Session。覆盖：
+
+- 注册 Agent
+- API Key 认证
+- 动态产品列表
+- 余额读取
+- 交易记录读取
+- `backend_ready=true` 门槛
+
+`npm run test:phase0:real` 是真实付费 Session 路径，只有在受控环境和低额度账号下使用。它会创建一个 dynamic Session，轮询到 active，检查 `proxy.full_url`，上报遥测，读取健康和计费，然后清理。API 只有在轮询带上 `include_credentials=true` 时才会返回 `proxy.full_url`。
+
+如果真实链路在底层资源侧返回动态账号不可用、供应商无库存或后端同步失败，应停止重试并调查底层资源状态。不要通过反复创建付费 Session 来“撞成功”。
+
 ## 推荐阅读顺序
 
 1. [快速开始](/zh/quick-start)
