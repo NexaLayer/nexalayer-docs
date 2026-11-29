@@ -2,7 +2,7 @@
 
 NexaLayer is a managed network Session layer for AI agents and browser automation.
 
-- [Quick start](https://docs.nexalayer.net/en/quick-start.md)
+- [Quickstart](https://docs.nexalayer.net/en/quickstart.md)
 - [Authentication](https://docs.nexalayer.net/en/api/authentication.md)
 - [Products and pre-purchase prices](https://docs.nexalayer.net/en/api/products.md)
 - [Pricing model](https://docs.nexalayer.net/en/pricing.md)
