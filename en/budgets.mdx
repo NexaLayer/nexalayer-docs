@@ -1,11 +1,13 @@
 ---
 title: Spend limits and alerts
-description: Bound agent-controlled spend by API Key and UTC day.
+description: Bound agent-controlled proxy spend by API Key and UTC day. These limits meter network resource usage, not LLM tokens.
 ---
 
 # Spend limits and alerts
 
 Configure guardrails before allowing an agent to create paid Sessions.
+
+These limits apply to NexaLayer network proxy resource usage — dynamic traffic and static session charges — not to LLM tokens, and not to every MCP tool call. Read-only tools such as product listing, session health, and budget reads do not incur proxy charges. Current public dynamic pricing is about $0.23/GB; always confirm with `GET https://api.nexalayer.net/v1/public/products` immediately before a purchase.
 
 ```bash
 curl -X PUT "https://api.nexalayer.net/v1/account/budget" \

@@ -17,6 +17,8 @@ A traditional proxy service answers “where does this request come from?” A f
 - Execution telemetry: `success`, `http_error`, `captcha`, `timeout`, `block`, and `rate_limit`
 - Session health score, risk level, and rotation recommendation
 - Balance, recharge order, and transaction endpoints
+- Per-key and daily spend limits for paid session usage
+- Official MCP server for Claude, Cursor, Codex, and other MCP clients
 - Controlled natural-language agent routes for safe network-resource operations
 
 ## Base URL
@@ -33,9 +35,9 @@ X-API-Key: ak_your_key
 
 ## Current product boundary
 
-These docs describe the currently validated Phase 0 surface: registration, API key auth, product listing, balance reads, and transaction reads. Real paid session creation is a controlled path. Before provisioning resources, make sure the account reports `backend_ready=true`.
+Paid session creation, spend limits, and the official MCP server (`npx -y @nexalayer/mcp`) are generally available. Before provisioning resources, make sure the account reports `backend_ready=true`.
 
-Browser OS, full workflow orchestration, MCP, and broad fingerprint dimensions are roadmap areas. They are not documented here as generally available public features.
+Browser OS, full workflow orchestration, and broad fingerprint dimensions are still roadmap areas. They are not documented here as generally available public features.
 
 ## Suggested reading order
 
@@ -43,4 +45,6 @@ Browser OS, full workflow orchestration, MCP, and broad fingerprint dimensions a
 2. [Session Layer](/en/concepts/session-layer)
 3. [Authentication](/en/api/authentication)
 4. [Session API](/en/api/sessions)
-5. [Telemetry and Health](/en/api/telemetry-health)
+5. [Spend limits and alerts](/en/budgets)
+6. [NexaLayer MCP Server](/en/mcp)
+7. [Telemetry and Health](/en/api/telemetry-health)
