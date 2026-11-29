@@ -53,8 +53,10 @@ curl "$BASE_URL/products?type=dynamic" \
 
 ## 3. 创建 Dynamic Session
 
+创建前请用 `GET https://api.nexalayer.net/v1/public/products` 核对 `product_no`。本示例使用 `dynamic_2`（2026-11-29 时在现网目录中），库存可能变化。
+
 ```bash
-PRODUCT_NO="dynamic_dyn3"
+PRODUCT_NO="dynamic_2"
 
 curl -X POST "$BASE_URL/sessions" \
   -H "Content-Type: application/json" \
@@ -149,3 +151,4 @@ curl -X DELETE "$BASE_URL/sessions/$SID" \
 ```
 
 自动化脚本应把清理放进 `finally` 或退出钩子，避免留下未终止的资源。
+

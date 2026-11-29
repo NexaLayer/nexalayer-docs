@@ -741,7 +741,7 @@
         }
       },
       "InsufficientBalance": {
-        "description": "HTTP 402. INSUFFICIENT_BALANCE means the account balance cannot cover the charge. BUDGET_EXCEEDED means a key or daily spend limit, or a paused key, blocked the charge. See https://docs.nexalayer.net/en/errors.",
+        "description": "HTTP 402. INSUFFICIENT_BALANCE means the account balance cannot cover the charge. BUDGET_EXCEEDED means a key or daily spend cap would be exceeded, or the key is already paused by the owner. Exceeding a cap never pauses the key automatically. After the owner tops up or updates the budget, retry with a new Idempotency-Key. See https://docs.nexalayer.net/en/errors.",
         "content": {
           "application/json": {
             "schema": {
@@ -1303,3 +1303,4 @@
     }
   }
 }
+
