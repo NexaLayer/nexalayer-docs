@@ -7,7 +7,7 @@ description: Read balance, create recharge orders, and list transactions.
 
 IPProxy's backend CNY balance remains the single source of truth. NexaLayer displays balance, prices, and transactions in USD by converting them with IPProxy's current effective USD/CNY rate. NexaLayer does not maintain a second spendable wallet.
 
-Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 ~11:23 Asia/Singapore, that API showed dynamic **\$0.23/GB**; shared static at **\$0.75**, **\$1.06**, and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
+Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 19:50:28 Asia/Singapore, a full pagination (`next_cursor` exhausted, `data.total` 95) showed dynamic **\$0.23/GB** (`dynamic_2`); shared static at **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. No \$0.75 price appeared. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
 
 All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places, while the exact USDT payment amount returned by a recharge order must not be rounded because it identifies the transfer.
 
