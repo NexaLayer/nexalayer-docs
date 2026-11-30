@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" fill="none" aria-label="NexaLayer">
+  <!-- Stacked diamond layers (icon) -->
+  <g transform="translate(24, 24)">
+    <path d="M0 -12 L12 0 L0 12 L-12 0 Z" fill="#6C5CE7" opacity="0.95"/>
+    <path d="M0 -8 L8 0 L0 8 L-8 0 Z" fill="#A29BFE" opacity="0.7" transform="translate(0,2)"/>
+    <path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="#D4CFFF" opacity="0.5" transform="translate(0,4)"/>
+  </g>
+  <text x="52" y="30" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" fill="#0F172A">NexaLayer</text>
+</svg>
