@@ -3,8 +3,8 @@
   "theme": "mint",
   "name": "NexaLayer Docs",
   "logo": {
-    "dark": "/logo.svg",
-    "light": "/logo.svg"
+    "dark": "/logo-dark.svg",
+    "light": "/logo-light.svg"
   },
   "favicon": "/favicon.svg",
   "colors": {
