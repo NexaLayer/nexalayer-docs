@@ -1,18 +1,107 @@
 ---
 title: Proxy Sessions for Puppeteer AI Agents
-description: Create a NexaLayer Session, pass its proxy to Puppeteer, monitor health, and clean up safely.
+description: Pass a NexaLayer session into Puppeteer. `page.authenticate()` does not satisfy SOCKS5 auth — use a local relay, then clean up the session and set a spend cap.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I connect a NexaLayer session to Puppeteer?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Read the active session with GET /v1/sessions/{session_id}?include_credentials=true and keep host, port, username, and password in private process memory. NexaLayer static sessions are SOCKS5 only. page.authenticate() performs HTTP authentication in the page and does not complete SOCKS5 username and password negotiation. Start a local unauthenticated relay bound to 127.0.0.1 that authenticates to the upstream NexaLayer SOCKS5 endpoint, point Puppeteer's --proxy-server at that local address, and do not call page.authenticate() for SOCKS5.
+    - "@type": Question
+      name: Why does Puppeteer fail with a SOCKS5 authentication error?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          If proxy.protocol is socks5, launching Chrome with --proxy-server and then calling page.authenticate() is not a runnable SOCKS5 setup. page.authenticate() supplies HTTP credentials to the target site or an HTTP proxy; it does not replace SOCKS5 auth. Chromium also does not support authenticated SOCKS5 in the same way Playwright documents username and password for HTTP(S) proxies. Use a local unauthenticated relay instead of switching a NexaLayer static session to HTTP, which is not a documented path.
+    - "@type": Question
+      name: Why does an automated browser need a proxy spend cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          A Puppeteer loop can keep consuming paid proxy traffic after an LLM budget still looks healthy. A NexaLayer cap (key_limit_usd and UTC daily_limit_usd) limits dollars spent on paid network proxy sessions, not LLM tokens and not a hosted-browser run fee. Set the cap before the agent can purchase a session, and treat HTTP 402 BUDGET_EXCEEDED as a stop, not an automatic retry or an automatic key pause.
+    - "@type": Question
+      name: How do I clean up the session after the browser closes?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          In a finally block, close the Puppeteer browser, close the local relay if you started one, and DELETE the NexaLayer session (or call nexalayer_terminate_session). Clean up even after a timeout or a failed launch. A timeout is not a reason to bypass a destination's limits.
 ---
 
 # Proxy Sessions for Puppeteer AI Agents
 
-Create a Session only after reading the current product price and obtaining approval. Poll `GET /sessions/{session_id}?include_credentials=true` once the Session is active, then launch Chrome with the returned proxy endpoint:
+Pass a NexaLayer session into Puppeteer as a proxy, including authenticated SOCKS5. This page gives a copy-pasteable minimum connection, explains why `page.authenticate()` does not satisfy SOCKS5 authentication, and links the [proxy spend cap](/en/budgets) you should set before an agent can purchase a session.
 
-```js
-const browser = await puppeteer.launch({
-  args: [`--proxy-server=${proxy.protocol}://${proxy.host}:${proxy.port}`],
-});
-const page = await browser.newPage();
-await page.authenticate({ username: proxy.username, password: proxy.password });
+The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.
+
+## How do I connect a NexaLayer session to Puppeteer?
+
+Create a session only after you have read the current product price and obtained owner approval. Poll `GET /v1/sessions/{session_id}` until the session is `active`, then read credentials in the process that will connect:
+
+```text
+GET /v1/sessions/{session_id}?include_credentials=true
 ```
 
-Report execution Telemetry, use Session Health to decide whether to rotate, and terminate the Session in a `finally` block. See the [Quickstart](/en/quickstart) for the API lifecycle and [MCP setup](/en/mcp) for agent-native tool calls.
+Map `protocol`, `host`, `port`, `username`, and `password` as separate fields. Do not depend on `proxy.full_url`, and do not log credentials, the credential response, or `proxy.full_url`. Session create examples for both dynamic and static sessions use `"protocol": "socks5"`. Static sessions support SOCKS5 only; requesting another protocol for a static session returns HTTP 400.
+
+If `proxy.protocol` is `socks5`, do not launch Chrome with `--proxy-server` plus `page.authenticate()`. `page.authenticate()` supplies HTTP credentials for the page or an HTTP proxy; it does not complete SOCKS5 username and password negotiation. The minimum Puppeteer connection uses a local unauthenticated relay that authenticates to the upstream NexaLayer SOCKS5 endpoint. Point `--proxy-server` at that local address only.
+
+The following example uses `proxy-chain` and its `anonymizeProxy()` helper to start that relay. `proxy-chain` is a third-party tool, not a NexaLayer dependency or official SDK. An equivalent local relay is also fine. Bind the relay to `127.0.0.1`, and close it in `finally` with the browser and the NexaLayer session.
+
+```js
+import puppeteer from "puppeteer";
+import { anonymizeProxy, closeAnonymizedProxy } from "proxy-chain";
+
+// Map fields from GET /v1/sessions/{id}?include_credentials=true
+// in private process memory. Do not log credentials or proxy.full_url.
+const upstream = `socks5://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`;
+const local = await anonymizeProxy(upstream);
+const browser = await puppeteer.launch({ args: [`--proxy-server=${local}`] });
+try {
+  const page = await browser.newPage();
+  // Do not call page.authenticate() for a SOCKS5 session.
+  await page.goto("https://httpbin.org/ip");
+} finally {
+  await browser.close();
+  await closeAnonymizedProxy(local, true);
+  // Also DELETE /v1/sessions/{session_id} (or nexalayer_terminate_session).
+}
+```
+
+Placeholders such as `username`, `password`, `host`, and `port` are not real credentials. Confirm the current Puppeteer and relay-tool APIs before you run the sample in production. After the browser is connected, verify the exit IP from inside the proxied context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap). Report telemetry and read [session health](/en/api/telemetry-health) between retries.
+
+## Why does Puppeteer fail with a SOCKS5 authentication error?
+
+`page.authenticate()` is the wrong tool for a NexaLayer SOCKS5 session. It sets HTTP authentication on the page; it does not perform the SOCKS5 handshake with a username and password. An earlier short example that combined `--proxy-server=${proxy.protocol}://${proxy.host}:${proxy.port}` with `page.authenticate({ username, password })` is not a runnable setup for SOCKS5.
+
+Chromium also does not support passing SOCKS5 credentials the way official Playwright documentation describes `username` and `password` for HTTP(S) proxies. The same limitation appears in Playwright as `Browser does not support socks5 proxy authentication` (see the [Playwright integration](/en/playwright) and Playwright issue [10567](https://github.com/microsoft/playwright/issues/10567)). Embedding credentials in a `socks5://` URL and assuming they will be honored can fail silently.
+
+Switching the session to HTTP is not a documented path for NexaLayer static sessions, and it is not the workaround to use here. Keep the session on SOCKS5, start a local unauthenticated relay bound to `127.0.0.1`, point `--proxy-server` at that local address, and do not call `page.authenticate()` for SOCKS5. If you also use [Browser Use](/en/browser-use) with a local Chromium browser, apply the same relay approach.
+
+## Why does an automated browser need a proxy spend cap?
+
+A Puppeteer loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
+
+Set the cap before the agent can purchase a session. If a purchase would exceed the cap, NexaLayer rejects it with HTTP 402 `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. Treat that 402 as a stop, not an automatic retry. Details are on [Spend limits and alerts](/en/budgets) and in the [error reference](/en/errors).
+
+A target-site HTTP 429 is a signal to back off or stop, as appropriate for that destination. It is not a reason to bypass the destination's limits. A NexaLayer health recommendation of `consider_rotate` or `rotate_now` is also not permission to evade those limits. See [telemetry and health](/en/api/telemetry-health) and the spend-cap walkthrough for how to report the event and read health.
+
+## How do I clean up the session after the browser closes?
+
+Keep cleanup outside the success path. In `finally`:
+
+1. Close the Puppeteer browser if it was opened.
+2. Close the local relay if you started one.
+3. `DELETE /v1/sessions/{session_id}`, or call `nexalayer_terminate_session`, if you retained a session ID.
+
+Clean up after a failed launch or a timeout as well as after a successful run. A timeout is not a reason to bypass a destination's limits, and it does not by itself prove that the proxy failed. If creation's outcome is uncertain, resolve the original request under the documented idempotency rules before creating another purchase. See the [spend-cap walkthrough](/en/browser-agent-spend-cap) for the full cleanup sequence and [errors](/en/errors) for retry behavior.
+
+## Related docs
+
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Sessions API](/en/api/sessions) and [telemetry and health](/en/api/telemetry-health)
+- [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [error codes](/en/errors)
+- [Playwright](/en/playwright) and [Browser Use](/en/browser-use)

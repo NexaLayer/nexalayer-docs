@@ -1,6 +1,51 @@
 ---
 title: "Spend limits and alerts: per-key and daily proxy budget caps"
-description: Set per-key and UTC daily spend caps for NexaLayer proxy sessions. This is network proxy spend, not an LLM token budget. Over-limit purchases return 402 BUDGET_EXCEEDED and do not pause the key.
+description: "NexaLayer `key_limit_usd` and UTC daily caps meter paid proxy sessions, not LLM tokens. See how that differs from `max_budget_per_session` and `max_spend_usd`, and what `402 BUDGET_EXCEEDED` means."
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: What is a NexaLayer spend limit?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          It caps dollars an API key can spend on paid network proxy sessions, not LLM tokens or model-gateway usage. The owner sets a per-key limit (key_limit_usd) and a UTC daily limit (daily_limit_usd); the agent operates inside that guardrail.
+    - "@type": Question
+      name: What happens when an agent exceeds the cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          The purchase returns HTTP 402 BUDGET_EXCEEDED, with no session reserved and no charge taken. The key is not automatically paused. Do not retry until the owner raises the cap or approves a smaller purchase, then use a new Idempotency-Key. If the same 402 appears because the key is already manually paused, only the owner should unpause it.
+    - "@type": Question
+      name: Can a residential proxy MCP change the budget on its own?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Budget changes must stay behind client-side owner approval. The official NexaLayer MCP is installed with npx -y @nexalayer/mcp. Read-only budget and alert tools help an agent plan; they do not grant authority to raise limits.
+    - "@type": Question
+      name: Does a NexaLayer spend cap include LLM tokens or model-gateway usage?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          No. A NexaLayer spend limit caps the dollars an API key can spend on paid network proxy sessions (key_limit_usd and a UTC daily_limit_usd). It does not count prompt or completion tokens, model-gateway usage, cloud compute, or hosted-browser run fees. If the same agent also uses an LLM-gateway budget, configure and monitor that control separately.
+    - "@type": Question
+      name: "How is NexaLayer’s cap different from `max_budget_per_session`?"
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          LiteLLM documents max_budget_per_session as a per-session cap on model-call spend, identified by x-litellm-trace-id or metadata.session_id; exceeding it is described as HTTP 429. A NexaLayer cap only meters paid proxy-session purchases through NexaLayer, and an over-limit purchase returns HTTP 402 BUDGET_EXCEEDED without automatically pausing the key. The words overlap; the meters do not.
+    - "@type": Question
+      name: "How is NexaLayer’s cap different from `max_spend_usd` or a hosted-browser run cap?"
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Stealth Browser documents max_spend_usd as covering the run fee and priced model usage, with browser time and proxy charges billed separately. Some hosted browser products, such as Browserless, document a spend limit that meters browser time and proxy traffic in the same unit balance. A NexaLayer cap only meters paid proxy-session purchases through NexaLayer.
+    - "@type": Question
+      name: If I already set an LLM or browser run budget, do I still need a proxy cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Yes, if the workflow will purchase a NexaLayer session. An LLM-gateway budget or a hosted-browser run cap does not meter NexaLayer paid proxy sessions, and a NexaLayer cap does not replace those other controls. Official documentation for some platform spending limits also states that tools, hosted compute, or delayed enforcement can leave part of agent spend outside an immediate hard cap. Configure and monitor each meter separately.
 ---
 
 # Spend limits and alerts
@@ -21,7 +66,7 @@ NexaLayer describes its network offering as residential and ISP proxies, but the
 
 A NexaLayer cap constrains USD spend on paid proxy resources. It does not count prompt tokens, completion tokens, model-provider charges, or model-gateway usage. A model-gateway per-key budget and a NexaLayer per-key budget protect different resources. Configure and monitor both separately if the workflow uses both.
 
-This is not a general agent cost-governance system. Cloud compute, browser hosting, and external services need their own controls. Keep the scope explicit when reporting costs to an owner.
+This is not a general agent cost-governance system. Cloud compute, browser hosting, and external services need their own controls. Keep the scope explicit when reporting costs to an owner. The questions later on this page separate that proxy meter from adjacent controls that use similar budget or spend-cap language.
 
 ## Set a per-key and daily budget cap
 
@@ -99,7 +144,7 @@ Exceeding a budget does **not** automatically pause the API key. The cap rejects
 
 ### `INSUFFICIENT_BALANCE` is a funding problem, not a cap problem
 
-`INSUFFICIENT_BALANCE` also returns HTTP 402, but it means the account needs funding rather than a higher allowance. No order is placed. Stop and ask the owner to review [billing](/en/billing); increasing the cap alone does not add money.
+`INSUFFICIENT_BALANCE` also returns HTTP 402, but it means the account needs funding rather than a higher allowance. No order is placed. Stop and ask the owner to review [billing](/en/billing); increasing the cap alone does not add money. Optional HTTP 402 (x402) settlement is a separate evaluation path only; see [x402 evaluation](/en/x402-evaluation). It is not the default purchase path.
 
 Do not auto-retry while the account remains unpaid, and do not pick a retry key from memory. After the owner tops up, retry the approved purchase with a **new** idempotency key — reusing the original key would replay the stored 402 for up to 24 hours. A top-up is not blanket permission for a larger purchase.
 
@@ -115,13 +160,48 @@ A budget is a safety control, not the billing ledger. Reconcile purchases and ch
 
 Read [pricing](/en/pricing) for billing concepts, then retrieve `GET https://api.nexalayer.net/v1/public/products` at purchase time for identifiers, prices, currency, and units. If an example uses `dynamic_2`, confirm that `product_no` is still in the live catalog; do not use retired identifiers such as `dynamic_dyn3` or `out_dynamic_1`. A full catalog pagination on 2026-11-29 19:50:28 Asia/Singapore (`next_cursor` exhausted, `data.total` 95) showed dynamic inventory at $0.23/GB (`dynamic_2` only), shared static prices at $1.06 and $2.72/month, and exclusive static prices from $1.43 to $5.88/month. No $0.75 price appeared. That is a dated observation, not a quote — inventory can flicker, and the live API is authoritative. Do not calculate an allowance from a cached marketing price or assume every product uses the same quantity unit.
 
-## Questions and answers
+## What is a NexaLayer spend limit?
 
-**What is a NexaLayer spend limit?** It caps dollars an API key can spend on paid network proxy sessions, not LLM tokens or model-gateway usage. The owner sets per-key and UTC daily limits; the agent operates inside that guardrail.
+It caps dollars an API key can spend on paid network proxy sessions, not LLM tokens or model-gateway usage. The owner sets per-key (`key_limit_usd`) and UTC daily (`daily_limit_usd`) limits; the agent operates inside that guardrail.
 
-**What happens when an agent exceeds the cap?** The purchase returns `402 BUDGET_EXCEEDED`, with no session reserved and no charge taken. The key is not automatically paused. Do not retry until the owner raises the cap or approves a smaller purchase, then use a new idempotency key. If the same 402 appears because the key is already manually paused, only the owner should unpause it.
+## What happens when an agent exceeds the cap?
 
-**Can a residential proxy MCP change the budget on its own?** Budget changes must stay behind client-side owner approval. Read-only budget and alert tools help an agent plan; they do not grant authority to raise limits.
+The purchase returns `402 BUDGET_EXCEEDED`, with no session reserved and no charge taken. The key is not automatically paused. Do not retry until the owner raises the cap or approves a smaller purchase, then use a new idempotency key. If the same 402 appears because the key is already manually paused, only the owner should unpause it.
+
+## Can a residential proxy MCP change the budget on its own?
+
+Budget changes must stay behind client-side owner approval. Install the official MCP with `npx -y @nexalayer/mcp`. Read-only budget and alert tools help an agent plan; they do not grant authority to raise limits.
+
+## Does a NexaLayer spend cap include LLM tokens or model-gateway usage?
+
+No. A NexaLayer spend limit caps the dollars an API key can spend on paid network proxy sessions (`key_limit_usd` and a UTC `daily_limit_usd`). It does not count prompt or completion tokens, model-gateway usage, cloud compute, or hosted-browser run fees. If the same agent also uses an LLM budget, configure and monitor that control separately.
+
+The same “budget” or “spend cap” wording appears in model-gateway products that meter a different resource. LiteLLM's Agent Iteration Budgets documentation states that `max_budget_per_session` accumulates model-call spend for a session. [Datadog's announcement of AI Gateway](https://www.datadoghq.com/blog/govern-access-datadog-ai-gateway/) states that AI Gateway budgets can set daily, weekly, or monthly spending limits for a company, team, person, model, or tagged agent, and that in block mode the gateway rejects matching new requests once the budget is exhausted. Those controls govern LLM-gateway usage. They do not meter NexaLayer paid proxy sessions, and a NexaLayer cap does not count the token spend those gateways track.
+
+## How is NexaLayer’s cap different from `max_budget_per_session`?
+
+Those names are used by other tools for different meters. [LiteLLM's Agent Iteration Budgets documentation](https://docs.litellm.ai/docs/a2a_iteration_budgets) states that `max_budget_per_session` is a dollar cap per session, identified by the `x-litellm-trace-id` header or `metadata.session_id`. After each successful LLM call, response cost is accumulated for that session; when spend exceeds the budget, the request receives HTTP 429.
+
+A NexaLayer cap only meters paid proxy-session purchases through NexaLayer. An over-limit purchase returns HTTP 402 and `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. The two controls can appear in the same workflow; if they do, configure and monitor each one separately. The words overlap; the meters do not.
+
+## How is NexaLayer’s cap different from `max_spend_usd` or a hosted-browser run cap?
+
+Hosted browser products also use spend-cap language, with their own meters. [Stealth Browser's runs documentation](https://docs.stealth-browser.com/agents/runs/) states that `max_spend_usd` includes the run fee and priced model usage, independently of account billing enforcement, and that browser time and proxy charges belong to the browser and are separate. When priced usage reaches the cap, that documentation states, the run ends with `spend_limit_exceeded`.
+
+Some hosted browser products put browser time and proxy traffic in the same overage limit. [Browserless unit-consumption documentation](https://docs.browserless.io/overview/unit-consumption) states that browser sessions, proxy traffic, and CAPTCHA solving each draw from the same unit balance, and that once a paid-plan spend limit is reached, new sessions pause while running ones finish.
+
+A NexaLayer cap only meters paid proxy-session purchases through NexaLayer. It does not include a hosted-browser run fee or that product's own browser-time units, and a hosted-browser cap does not replace a NexaLayer proxy allowance. When a workflow uses both, set and watch each control on its own terms. This page does not quote another product's unit prices; use that product's current documentation.
+
+## If I already set an LLM or browser run budget, do I still need a proxy cap?
+
+Yes, if the workflow will purchase a NexaLayer session. One control does not substitute for another. An LLM-gateway session budget or a hosted-browser run cap does not reject a NexaLayer proxy purchase, and a NexaLayer `402 BUDGET_EXCEEDED` response does not stop model tokens or hosted browser time.
+
+Comparisons of “AI agent spending limits” often discuss model caps and related controls without covering a paid network-proxy meter. Even when a platform documents a spending limit, official documentation may state that the control is not an all-in, immediate hard cap on every related cost:
+
+- [Microsoft Foundry's cost-controls documentation](https://learn.microsoft.com/en-us/azure/foundry/concepts/cost-controls) states that a cost control counts model tokens and the spending on them, and that agent tool charges, such as web search, and hosted agent compute aren't counted. It also states that the request that crosses a threshold can still complete, that changes can take up to 15 minutes to take effect so requests might exceed a new or lowered limit during that time, and that if Foundry cannot check a request against its cost controls in time, the request runs.
+- [Snowflake's Cortex Agents resource-budget documentation](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-resource-budgets) states that after a budget is exceeded, it might take up to eight hours with a standard budget, or two hours with the latency-optimized option, for the budget to be enforced, and that spending can exceed a threshold during that interval. It also states that a budget whose scope includes only Cortex Agent-tagged resources does not capture credits from requests initiated in Snowflake Intelligence, even when those requests invoke a Cortex Agent. [Snowflake's per-user quota documentation](https://docs.snowflake.com/en/user-guide/budgets/per-user-quotas-enforcement) states that some overshoot is expected because a block lands shortly after the spend event, and that for the AI Gateway the block applies only to new requests — requests already in progress run to completion and are billed.
+
+Those statements describe those products' own meters. A NexaLayer cap remains a separate control for paid network proxy sessions purchased through NexaLayer. Set it before the agent can buy a session, and keep any LLM or hosted-browser budget in place for the resource it actually measures.
 
 For a step-by-step walkthrough that sets a cap, creates an approved session, and verifies the exit IP from a browser, see [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap).
 
@@ -131,3 +211,4 @@ For a step-by-step walkthrough that sets a cap, creates an approved session, and
 - [MCP setup](/en/mcp) and [agent workflow](/en/agents)
 - [Products](/en/api/products) and [live catalog](https://api.nexalayer.net/v1/public/products)
 - [Errors](/en/errors), [billing](/en/billing), and [pricing](/en/pricing)
+- [Playwright](/en/playwright), [Puppeteer](/en/puppeteer), and [Browser Use](/en/browser-use)

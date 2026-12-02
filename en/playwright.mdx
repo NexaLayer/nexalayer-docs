@@ -1,14 +1,113 @@
 ---
 title: Proxy Rotation for Playwright AI Agents
-description: Create a managed proxy Session for Playwright, monitor health, rotate when recommended, and clean up.
+description: Connect a NexaLayer session to Playwright, including authenticated SOCKS5. See why Chromium reports “Browser does not support socks5 proxy authentication” and how to use a local relay, then set a proxy spend cap.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I connect a NexaLayer session to Playwright?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Read the active session with GET /v1/sessions/{session_id}?include_credentials=true and keep host, port, username, and password in private process memory. NexaLayer static sessions are SOCKS5 only, and Session API examples also use protocol "socks5". Because Playwright and Chromium reject username and password on a socks5:// server, start a local unauthenticated relay bound to 127.0.0.1 that authenticates to the upstream NexaLayer endpoint, point Playwright at that local server, then close the browser, the relay, and the session in finally.
+    - "@type": Question
+      name: Why does Playwright fail with a SOCKS5 authentication error?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Official Playwright documentation describes username and password for HTTP(S) proxies only. Passing those fields with a socks5:// server produces the browser error "Browser does not support socks5 proxy authentication" (Playwright issue 10567). That is a browser limitation, not a rejected NexaLayer credential. Switching the session to HTTP is not a documented path for NexaLayer static sessions. Use a local unauthenticated relay instead of embedding credentials in a socks5:// URL.
+    - "@type": Question
+      name: Why does an automated browser need a proxy spend cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          A Playwright loop can keep consuming paid proxy traffic after an LLM budget still looks healthy. A NexaLayer cap (key_limit_usd and UTC daily_limit_usd) limits dollars spent on paid network proxy sessions, not LLM tokens and not a hosted-browser run fee. Set the cap before the agent can purchase a session, and treat HTTP 402 BUDGET_EXCEEDED as a stop, not an automatic retry or an automatic key pause.
+    - "@type": Question
+      name: How do I clean up the session after the browser closes?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          In a finally block, close the Playwright browser, close the local relay if you started one, and DELETE the NexaLayer session (or call nexalayer_terminate_session). Clean up even after a timeout or a failed launch. A timeout is not a reason to bypass a destination's limits.
 ---
 
 # Playwright
 
-Recommended example:
+Use a NexaLayer session as a Playwright proxy, including authenticated SOCKS5. This page gives a copy-pasteable minimum connection, explains why Chromium reports a SOCKS5 authentication error, and links the [proxy spend cap](/en/budgets) you should set before an agent can purchase a session.
+
+The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough. A longer runnable sample lives in the [Playwright basic-session example](https://github.com/NexaLayer/nexalayer-examples/tree/main/playwright/basic-session).
+
+## How do I connect a NexaLayer session to Playwright?
+
+Create and poll the session with the [Sessions API](/en/api/sessions) only after you have read the live product price and obtained owner approval. `POST /v1/sessions` does not return proxy credentials. When the session is `active`, read them in the process that will connect:
 
 ```text
-https://github.com/NexaLayer/nexalayer-examples/tree/main/playwright/basic-session
+GET /v1/sessions/{session_id}?include_credentials=true
 ```
 
-The example auto-selects a dynamic product, creates a Session, polls until active, maps `host / port / username / password` to Playwright proxy config, reports Telemetry, reads Health, and cleans up in `finally`. Username and password are returned only when the session read uses `include_credentials=true`.
+Map `protocol`, `host`, `port`, `username`, and `password` as separate fields. Do not depend on `proxy.full_url`, and do not log credentials, the credential response, or `proxy.full_url`. Session create examples for both dynamic and static sessions use `"protocol": "socks5"`. Static sessions support SOCKS5 only; requesting another protocol for a static session returns HTTP 400.
+
+Official Playwright documentation describes `username` and `password` for HTTP(S) proxies. Passing those fields together with a `socks5://` server to `chromium.launch()` or `newContext()` fails, so the minimum Playwright connection uses a local unauthenticated relay. The relay authenticates to the upstream NexaLayer SOCKS5 endpoint; Playwright is pointed only at the local address.
+
+The following example uses `proxy-chain` and its `anonymizeProxy()` helper to start that relay. `proxy-chain` is a third-party tool, not a NexaLayer dependency or official SDK. An equivalent local relay is also fine. Bind the relay to `127.0.0.1`, and close it in `finally` with the browser and the NexaLayer session.
+
+```js
+import { chromium } from "playwright";
+import { anonymizeProxy, closeAnonymizedProxy } from "proxy-chain";
+
+// Map fields from GET /v1/sessions/{id}?include_credentials=true
+// in private process memory. Do not log credentials or proxy.full_url.
+const upstream = `socks5://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`;
+const local = await anonymizeProxy(upstream);
+const browser = await chromium.launch({ proxy: { server: local } });
+try {
+  const page = await browser.newPage();
+  await page.goto("https://httpbin.org/ip");
+} finally {
+  await browser.close();
+  await closeAnonymizedProxy(local, true);
+  // Also DELETE /v1/sessions/{session_id} (or nexalayer_terminate_session).
+}
+```
+
+Placeholders such as `username`, `password`, `host`, and `port` are not real credentials. Confirm the current Playwright and relay-tool APIs before you run the sample in production. After the browser is connected, verify the exit IP from inside the proxied context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap). Report telemetry and read [session health](/en/api/telemetry-health) between retries.
+
+## Why does Playwright fail with a SOCKS5 authentication error?
+
+Playwright and Chromium currently reject `username` and `password` on a `socks5://` server with:
+
+```text
+Browser does not support socks5 proxy authentication
+```
+
+That message is a [browser limitation](https://github.com/microsoft/playwright/issues/10567), not evidence that NexaLayer rejected the credential. Official Playwright proxy options document `username` and `password` for HTTP(S) proxies only. Embedding credentials in a `socks5://` URL and assuming they will be honored can fail silently, for example with `net::ERR_SOCKS_CONNECTION_FAILED`.
+
+Switching the session to HTTP is not a documented path for NexaLayer static sessions, and it is not the workaround to use here. Keep the session on SOCKS5, start a local unauthenticated relay bound to `127.0.0.1` that performs upstream SOCKS5 authentication, and point Playwright at that local server only.
+
+The same SOCKS5 authentication limit applies if you launch Chromium from [Puppeteer](/en/puppeteer) or from a [Browser Use](/en/browser-use) version that starts a local Playwright or Chromium browser. Those pages describe the framework-specific connection shape; reuse this local-relay approach rather than copying a long workaround into every integration.
+
+## Why does an automated browser need a proxy spend cap?
+
+A Playwright loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
+
+Set the cap before the agent can purchase a session. If a purchase would exceed the cap, NexaLayer rejects it with HTTP 402 `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. Treat that 402 as a stop, not an automatic retry. Details are on [Spend limits and alerts](/en/budgets) and in the [error reference](/en/errors).
+
+A target-site HTTP 429 is a signal to back off or stop, as appropriate for that destination. It is not a reason to bypass the destination's limits. A NexaLayer health recommendation of `consider_rotate` or `rotate_now` is also not permission to evade those limits. See [telemetry and health](/en/api/telemetry-health) and the spend-cap walkthrough for how to report the event and read health.
+
+## How do I clean up the session after the browser closes?
+
+Keep cleanup outside the success path. In `finally`:
+
+1. Close the Playwright browser if it was opened.
+2. Close the local relay if you started one.
+3. `DELETE /v1/sessions/{session_id}`, or call `nexalayer_terminate_session`, if you retained a session ID.
+
+Clean up after a failed launch or a timeout as well as after a successful run. A timeout is not a reason to bypass a destination's limits, and it does not by itself prove that the proxy failed. If creation's outcome is uncertain, resolve the original request under the documented idempotency rules before creating another purchase. See the [spend-cap walkthrough](/en/browser-agent-spend-cap) for the full cleanup sequence and [errors](/en/errors) for retry behavior.
+
+## Related docs
+
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Sessions API](/en/api/sessions) and [telemetry and health](/en/api/telemetry-health)
+- [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [error codes](/en/errors)
+- [Puppeteer](/en/puppeteer) and [Browser Use](/en/browser-use)
+- [Playwright basic-session example](https://github.com/NexaLayer/nexalayer-examples/tree/main/playwright/basic-session)
