@@ -29,13 +29,13 @@ structuredData:
         text: >-
           No. A NexaLayer spend limit caps the dollars an API key can spend on paid network proxy sessions (key_limit_usd and a UTC daily_limit_usd). It does not count prompt or completion tokens, model-gateway usage, cloud compute, or hosted-browser run fees. If the same agent also uses an LLM-gateway budget, configure and monitor that control separately.
     - "@type": Question
-      name: "How is NexaLayer’s cap different from `max_budget_per_session`?"
+      name: "How is NexaLayer’s cap different from max_budget_per_session?"
       acceptedAnswer:
         "@type": Answer
         text: >-
           LiteLLM documents max_budget_per_session as a per-session cap on model-call spend, identified by x-litellm-trace-id or metadata.session_id; exceeding it is described as HTTP 429. A NexaLayer cap only meters paid proxy-session purchases through NexaLayer, and an over-limit purchase returns HTTP 402 BUDGET_EXCEEDED without automatically pausing the key. The words overlap; the meters do not.
     - "@type": Question
-      name: "How is NexaLayer’s cap different from `max_spend_usd` or a hosted-browser run cap?"
+      name: "How is NexaLayer’s cap different from max_spend_usd or a hosted-browser run cap?"
       acceptedAnswer:
         "@type": Answer
         text: >-
