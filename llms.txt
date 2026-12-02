@@ -10,18 +10,17 @@ NexaLayer is a managed network Session layer for AI agents and browser automatio
 - [Error codes](https://docs.nexalayer.net/en/errors.md)
 - [Telemetry and health](https://docs.nexalayer.net/en/api/telemetry-health.md)
 - [Billing](https://docs.nexalayer.net/en/billing.md)
-- [Spend limits](https://docs.nexalayer.net/en/budgets.md)
+- [Spend limits](https://docs.nexalayer.net/en/budgets.md): Distinguishes NexaLayer `key_limit_usd` and UTC `daily_limit_usd` proxy caps from LLM-gateway and hosted-browser spend caps; over-limit purchases return 402 `BUDGET_EXCEEDED` and do not pause the key.
 - [Set a proxy spending cap for a browser agent](https://docs.nexalayer.net/en/browser-agent-spend-cap.md)
 - [MCP server](https://docs.nexalayer.net/en/mcp.md)
 - [For AI agents](https://docs.nexalayer.net/en/agents.md)
 - [Optional: x402 payment track](https://docs.nexalayer.net/en/x402-evaluation.md)
-- [Playwright AI agents](https://docs.nexalayer.net/en/playwright.md)
-- [Puppeteer AI agents](https://docs.nexalayer.net/en/puppeteer.md)
-- [Browser Use AI agents](https://docs.nexalayer.net/en/browser-use.md)
+- [Playwright AI agents](https://docs.nexalayer.net/en/playwright.md): Connect a NexaLayer SOCKS5 session to Playwright, including the Chromium authenticated-SOCKS5 limit, a local relay workaround, and a link to the proxy spend cap.
+- [Puppeteer AI agents](https://docs.nexalayer.net/en/puppeteer.md): Pass a NexaLayer session into Puppeteer; `page.authenticate()` does not satisfy SOCKS5 auth — use a local relay, then cap proxy spend.
+- [Browser Use AI agents](https://docs.nexalayer.net/en/browser-use.md): Map a NexaLayer session into the installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap.
 - [Raw OpenAPI](https://docs.nexalayer.net/api-reference/openapi.json)
 - [Terms](https://nexalayer.net/terms.html)
 - [Privacy and logging](https://nexalayer.net/privacy.html)
 - [SLA](https://nexalayer.net/sla.html)
 - [Refund policy](https://nexalayer.net/refund.html)
 - [Status](https://nexalayer.net/status.html)
-
