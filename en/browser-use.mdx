@@ -1,19 +1,113 @@
 ---
 title: Proxy Sessions for Browser Use AI Agents
-description: Supply Browser Use agents with NexaLayer proxy sessions, health signals, and spend guardrails.
+description: "Browser Use proxy setup: map a NexaLayer session into your installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap."
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I connect a NexaLayer session to Browser Use?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Read the active session with GET /v1/sessions/{session_id}?include_credentials=true and map host, port, username, and password into the browser profile or browser-session proxy configuration supported by your installed Browser Use version. Keep network lifecycle — price checks, owner approval, session creation, and DELETE cleanup — in application code, not in the browsing prompt. If that version starts a local Playwright or Chromium browser, authenticated SOCKS5 is subject to the same browser limit described on the Playwright page; use a local unauthenticated relay bound to 127.0.0.1.
+    - "@type": Question
+      name: What should I watch for when mapping a NexaLayer proxy into Browser Use?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Map the current session fields into the installed version's supported proxy settings. Do not copy expired constructor names from unrelated blog posts, and do not treat a third-party review's API as an official NexaLayer integration. Browser Use Cloud customProxy is that hosted product's own proxy setting; it is not the same product path as a NexaLayer Session. A NexaLayer static session is SOCKS5 only. page.authenticate() and Playwright HTTP proxy credentials do not replace SOCKS5 auth.
+    - "@type": Question
+      name: Why does an automated browser need a proxy spend cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          A Browser Use loop can keep consuming paid proxy traffic after an LLM budget still looks healthy. A NexaLayer cap (key_limit_usd and UTC daily_limit_usd) limits dollars spent on paid network proxy sessions, not LLM tokens and not a hosted-browser run fee. Set the cap before the agent can purchase a session, and treat HTTP 402 BUDGET_EXCEEDED as a stop, not an automatic retry or an automatic key pause.
+    - "@type": Question
+      name: How do I clean up the session after the browser closes?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          In application cleanup, stop the Browser Use task, close a local relay if you started one, and DELETE the NexaLayer session (or call nexalayer_terminate_session). Keep that cleanup in application code, not in the browsing prompt. A timeout is not a reason to bypass a destination's limits.
 ---
 
 # Proxy Sessions for Browser Use AI Agents
 
-Use NexaLayer to create a bounded network Session before starting a Browser Use task. Map the active Session's `proxy.host`, `proxy.port`, `proxy.username`, and `proxy.password` into the browser profile or browser-session proxy configuration supported by your installed Browser Use version.
+Give a Browser Use agent a NexaLayer proxy session, then add a hard proxy spend cap. This page shows a minimum field mapping you can copy into the Browser Use version you have installed, lists the authentication and configuration pitfalls to watch for, and links the [proxy spend cap](/en/budgets) you should set before the agent can purchase a session.
 
-Keep network lifecycle outside the browsing prompt:
+The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.
+
+## How do I connect a NexaLayer session to Browser Use?
+
+Use NexaLayer to create a bounded network session before starting a Browser Use task. Create the session only after you have read the current product price and obtained owner approval. Poll `GET /v1/sessions/{session_id}` until the session is `active`, then read credentials in the process that will start the browser:
+
+```text
+GET /v1/sessions/{session_id}?include_credentials=true
+```
+
+Map `proxy.host`, `proxy.port`, `proxy.username`, and `proxy.password` into the browser profile or browser-session proxy configuration supported by your installed Browser Use version. Keep the fields separate. Do not depend on `proxy.full_url`, and do not log credentials, the credential response, or `proxy.full_url`. Session create examples use `"protocol": "socks5"`. Static sessions support SOCKS5 only; requesting another protocol for a static session returns HTTP 400.
+
+The following is a minimum field-mapping sample, not a version-pinned SDK constructor. Pass `proxyConfig` into the proxy settings your installed version actually documents.
+
+```js
+// Map fields from GET /v1/sessions/{id}?include_credentials=true
+// in private process memory. Do not log credentials or proxy.full_url.
+const proxyConfig = {
+  host,
+  port,
+  username,
+  password,
+  protocol: "socks5",
+};
+
+// Pass proxyConfig into that version's browser profile or browser-session
+// proxy settings. If the version starts a local Chromium or Playwright
+// browser, authenticated SOCKS5 is not supported in the browser — use the
+// local relay on the Playwright page, then point Browser Use at 127.0.0.1.
+```
+
+Keep network lifecycle outside the browsing prompt. Application code should:
 
 1. Read the current product price and budget.
-2. Obtain owner approval for any paid Session.
-3. Create and poll the NexaLayer Session until active. Pass `include_credentials=true` on the session read that supplies the browser.
-4. Start Browser Use with the returned proxy credentials.
-5. Report Telemetry and check Health between retries.
-6. Terminate the Session in cleanup.
+2. Obtain owner approval for any paid session.
+3. Create and poll the NexaLayer session until it is active, then pass `include_credentials=true` on the session read that supplies the browser.
+4. Start Browser Use with the mapped proxy settings (or with the local relay address, if required).
+5. Report telemetry and check [session health](/en/api/telemetry-health) between retries.
+6. Terminate the session during cleanup.
 
-This avoids giving an agent unbounded purchasing authority and prevents silent direct-connect fallback. See [NexaLayer for AI Agents](/en/agents) and [MCP setup](/en/mcp).
+This keeps purchasing authority in application code and avoids a silent direct-connect fallback. See [NexaLayer for AI agents](/en/agents) and [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`) for the surrounding workflow.
+
+## What should I watch for when mapping a NexaLayer proxy into Browser Use?
+
+Map the current session fields into the proxy configuration your installed version supports. Constructor names and session-proxy APIs change across Browser Use releases. Do not copy expired constructor names from an unrelated blog post, and do not treat an API that appeared in a third-party review as an official NexaLayer integration.
+
+If that version starts a local Playwright or Chromium browser, it is subject to the same authenticated-SOCKS5 limit described on the [Playwright](/en/playwright) page: the browser reports `Browser does not support socks5 proxy authentication` when `username` and `password` are passed with a `socks5://` server (Playwright issue [10567](https://github.com/microsoft/playwright/issues/10567)). `page.authenticate()` also does not replace SOCKS5 authentication; see the [Puppeteer](/en/puppeteer) page. In that case, start a local unauthenticated relay bound to `127.0.0.1` that authenticates to the upstream NexaLayer SOCKS5 endpoint, then point Browser Use at the local address. Switching a NexaLayer static session to HTTP is not a documented path.
+
+If you use Browser Use Cloud's `customProxy`, that is the hosted browser product's own proxy setting. It is not the same product path as a NexaLayer Session. Do not describe a NexaLayer session as a bundled Browser Use Cloud residential proxy, and do not merge the two configuration surfaces into one example.
+
+A NexaLayer spend cap also does not replace Browser Use's own usage or plan limits. Configure each control separately, and verify the exit IP from inside the proxied browser context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap).
+
+## Why does an automated browser need a proxy spend cap?
+
+A Browser Use loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
+
+Set the cap before the agent can purchase a session. If a purchase would exceed the cap, NexaLayer rejects it with HTTP 402 `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. Treat that 402 as a stop, not an automatic retry. Details are on [Spend limits and alerts](/en/budgets) and in the [error reference](/en/errors).
+
+A target-site HTTP 429 is a signal to back off or stop, as appropriate for that destination. It is not a reason to bypass the destination's limits. A NexaLayer health recommendation of `consider_rotate` or `rotate_now` is also not permission to evade those limits. See [telemetry and health](/en/api/telemetry-health) and the spend-cap walkthrough for how to report the event and read health.
+
+## How do I clean up the session after the browser closes?
+
+Keep cleanup in application code, not in the browsing prompt. After the Browser Use task stops:
+
+1. Close a local relay if you started one for authenticated SOCKS5.
+2. `DELETE /v1/sessions/{session_id}`, or call `nexalayer_terminate_session`, if you retained a session ID.
+
+Clean up after a failed start or a timeout as well as after a successful run. A timeout is not a reason to bypass a destination's limits, and it does not by itself prove that the proxy failed. If creation's outcome is uncertain, resolve the original request under the documented idempotency rules before creating another purchase. See the [spend-cap walkthrough](/en/browser-agent-spend-cap) for the full cleanup sequence and [errors](/en/errors) for retry behavior.
+
+## Related docs
+
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Sessions API](/en/api/sessions) and [telemetry and health](/en/api/telemetry-health)
+- [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [error codes](/en/errors)
+- [Playwright](/en/playwright) and [Puppeteer](/en/puppeteer)
+- [NexaLayer for AI agents](/en/agents)
