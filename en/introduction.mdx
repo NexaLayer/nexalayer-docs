@@ -9,8 +9,6 @@ NexaLayer is a session-based proxy layer for AI agents and browser automation.
 
 Use it when a Playwright, Puppeteer, or Browser Use agent needs a managed exit: create a session, attach `proxy` credentials (SOCKS5; static sessions are SOCKS5 only), report 403 / 429 / timeout / block events, read a health signal, and rotate or switch pools when the API recommends it. Sticky static ISP sessions are for keeping login state. Hard per-key and daily spend caps are the guardrail for unattended agents.
 
-NexaLayer is not a fingerprint browser and does not solve captchas. Telemetry can record a captcha or block event; it does not bypass the target site.
-
 ## Core capabilities
 
 - Agent account registration and `X-API-Key` authentication
