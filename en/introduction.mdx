@@ -1,25 +1,28 @@
 ---
 title: Introduction
-description: NexaLayer is a session-based Network Execution Layer for AI agents and browser automation.
+description: NexaLayer is a session-based proxy layer for AI agents and browser automation.
 ---
 
-# What is NexaLayer?
+# Introduction
 
-NexaLayer is a Network Execution Layer for AI agents, Playwright, Puppeteer, Browser-use, crawlers, and automation scripts. Instead of exposing raw proxy IPs, it wraps dynamic and static network resources into manageable `Session` objects.
+NexaLayer is a session-based proxy layer for AI agents and browser automation.
 
-A traditional proxy service answers “where does this request come from?” A fingerprint browser answers “who does this browser look like?” NexaLayer focuses on “how does this automation session stay usable, observable, recoverable, and auditable?”
+Use it when a Playwright, Puppeteer, or Browser Use agent needs a managed exit: create a session, attach `proxy` credentials (SOCKS5; static sessions are SOCKS5 only), report 403 / 429 / timeout / block events, read a health signal, and rotate or switch pools when the API recommends it. Sticky static ISP sessions are for keeping login state. Hard per-key and daily spend caps are the guardrail for unattended agents.
+
+NexaLayer is not a fingerprint browser and does not solve captchas. Telemetry can record a captcha or block event; it does not bypass the target site.
 
 ## Core capabilities
 
 - Agent account registration and `X-API-Key` authentication
-- Dynamic and static network session lifecycle management
-- `proxy.full_url` output for automation tools
+- Dynamic and static network session lifecycle
+- `proxy.full_url` or field-level credentials for automation tools (request credentials only when needed; do not log them)
 - Execution telemetry: `success`, `http_error`, `captcha`, `timeout`, `block`, and `rate_limit`
 - Session health score, risk level, and rotation recommendation
-- Balance, recharge order, and transaction endpoints
+- Recommended routing on 403 / 429 (for example, move a run onto a different pool when health says `consider_rotate` or `rotate_now`)
+- Sticky / static ISP sessions for login state
+- Ready-to-use docs for Playwright, Puppeteer, and Browser Use, plus official MCP (`npx -y @nexalayer/mcp`)
 - Per-key and daily spend limits for paid session usage
-- Official MCP server for Claude, Cursor, Codex, and other MCP clients
-- Controlled natural-language agent routes for safe network-resource operations
+- Balance, recharge, and transaction endpoints
 
 ## Base URL
 
