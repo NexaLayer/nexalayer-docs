@@ -1,6 +1,6 @@
 # NexaLayer
 
-NexaLayer is a managed network Session layer for AI agents and browser automation.
+NexaLayer is a session-based proxy layer for AI agents and browser automation.
 
 - [Quickstart](https://docs.nexalayer.net/en/quickstart.md)
 - [Authentication](https://docs.nexalayer.net/en/api/authentication.md)
