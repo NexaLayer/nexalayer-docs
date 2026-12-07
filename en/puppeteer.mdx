@@ -1,6 +1,6 @@
 ---
 title: Proxy Sessions for Puppeteer AI Agents
-description: Pass a NexaLayer session into Puppeteer. `page.authenticate()` does not satisfy SOCKS5 auth — use a local relay, then clean up the session and set a spend cap.
+description: Put a proxy in front of Puppeteer. See when page.authenticate() works for HTTP proxies, why it fails for NexaLayer SOCKS5 sessions, and how to use a local relay.
 structuredData:
   "@type": FAQPage
   mainEntity:
@@ -10,6 +10,12 @@ structuredData:
         "@type": Answer
         text: >-
           Read the active session with GET /v1/sessions/{session_id}?include_credentials=true and keep host, port, username, and password in private process memory. NexaLayer static sessions are SOCKS5 only. page.authenticate() performs HTTP authentication in the page and does not complete SOCKS5 username and password negotiation. Start a local unauthenticated relay bound to 127.0.0.1 that authenticates to the upstream NexaLayer SOCKS5 endpoint, point Puppeteer's --proxy-server at that local address, and do not call page.authenticate() for SOCKS5.
+    - "@type": Question
+      name: Does Puppeteer proxy authentication work the same for HTTP, HTTPS, and NexaLayer SOCKS5?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          No. For a typical HTTP proxy, launch Chrome with --proxy-server=http://host:port and call page.authenticate({ username, password }) on each page before the first navigation; Chrome ignores user:pass@ embedded in --proxy-server. An https:// value in --proxy-server means TLS to the proxy itself and is not the usual way to fetch HTTPS sites through an HTTP proxy. A NexaLayer session is documented as SOCKS5 (static sessions are SOCKS5 only; another protocol returns HTTP 400). For that path, page.authenticate() does not complete SOCKS5 username/password negotiation—use a local unauthenticated relay that authenticates upstream, and point --proxy-server only at the local address.
     - "@type": Question
       name: Why does Puppeteer fail with a SOCKS5 authentication error?
       acceptedAnswer:
@@ -71,6 +77,20 @@ try {
 ```
 
 Placeholders such as `username`, `password`, `host`, and `port` are not real credentials. Confirm the current Puppeteer and relay-tool APIs before you run the sample in production. After the browser is connected, verify the exit IP from inside the proxied context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap). Report telemetry and read [session health](/en/api/telemetry-health) between retries.
+
+## Does Puppeteer proxy authentication work the same for HTTP, HTTPS, and NexaLayer SOCKS5?
+
+No. For a typical HTTP proxy, launch Chrome with `--proxy-server=http://host:port` and call `page.authenticate({ username, password })` on each page before the first navigation; Chrome ignores `user:pass@` embedded in `--proxy-server`. Fetching an HTTPS site through an HTTP proxy still uses an `http://` proxy URL—the CONNECT method tunnels the TLS connection. An `https://` value in `--proxy-server` means TLS to the proxy itself and is not a documented NexaLayer session protocol.
+
+NexaLayer sessions are documented as SOCKS5. Session create examples use `"protocol": "socks5"`, and static sessions are SOCKS5 only; requesting another protocol for a static session returns HTTP 400. For the NexaLayer SOCKS5 path, `page.authenticate()` does not complete SOCKS5 username and password negotiation—use a local unauthenticated relay that authenticates upstream, and point `--proxy-server` only at the local address.
+
+| Path | Setup | Auth | NexaLayer session fit |
+| --- | --- | --- | --- |
+| HTTP proxy | `--proxy-server=http://host:port` | `page.authenticate()` before navigation | Not the documented session shape |
+| HTTPS site via HTTP proxy | Still `http://` proxy URL (CONNECT) | Same as HTTP proxy | Same |
+| `https://` in `--proxy-server` | TLS to proxy itself | Provider-specific | Only if documented—not NexaLayer's protocol |
+| NexaLayer SOCKS5 session | Local relay → `--proxy-server` at local URL | Relay holds upstream credentials; do not call `page.authenticate()` | Yes—documented path |
+| Static session, other protocol | — | — | HTTP 400; static is SOCKS5 only |
 
 ## Why does Puppeteer fail with a SOCKS5 authentication error?
 

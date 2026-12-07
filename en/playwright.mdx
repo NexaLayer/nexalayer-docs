@@ -1,15 +1,15 @@
 ---
-title: Proxy Rotation for Playwright AI Agents
-description: Connect a NexaLayer session to Playwright, including authenticated SOCKS5. See why Chromium reports “Browser does not support socks5 proxy authentication” and how to use a local relay, then set a proxy spend cap.
+title: Playwright Proxy and SOCKS5 for AI Agents
+description: Set a Playwright proxy or SOCKS5 proxy with a NexaLayer session. Work around authenticated SOCKS5 limits with a local relay, then clean up the session.
 structuredData:
   "@type": FAQPage
   mainEntity:
     - "@type": Question
-      name: How do I connect a NexaLayer session to Playwright?
+      name: How do I set a Playwright proxy or SOCKS5 proxy with a NexaLayer session?
       acceptedAnswer:
         "@type": Answer
         text: >-
-          Read the active session with GET /v1/sessions/{session_id}?include_credentials=true and keep host, port, username, and password in private process memory. NexaLayer static sessions are SOCKS5 only, and Session API examples also use protocol "socks5". Because Playwright and Chromium reject username and password on a socks5:// server, start a local unauthenticated relay bound to 127.0.0.1 that authenticates to the upstream NexaLayer endpoint, point Playwright at that local server, then close the browser, the relay, and the session in finally.
+          Create and poll a NexaLayer session only after you have read the live product price and obtained owner approval. When the session is active, call GET /v1/sessions/{session_id}?include_credentials=true and map protocol, host, port, username, and password in private process memory—do not log them or depend on proxy.full_url. Session create examples use protocol socks5, and static sessions support SOCKS5 only. Start a local unauthenticated relay on 127.0.0.1 that authenticates to the upstream NexaLayer SOCKS5 endpoint, point Playwright's proxy.server at that local URL only, then close the browser, the relay, and the session in finally.
     - "@type": Question
       name: Why does Playwright fail with a SOCKS5 authentication error?
       acceptedAnswer:
@@ -30,13 +30,11 @@ structuredData:
           In a finally block, close the Playwright browser, close the local relay if you started one, and DELETE the NexaLayer session (or call nexalayer_terminate_session). Clean up even after a timeout or a failed launch. A timeout is not a reason to bypass a destination's limits.
 ---
 
-# Playwright
-
 Use a NexaLayer session as a Playwright proxy, including authenticated SOCKS5. This page gives a copy-pasteable minimum connection, explains why Chromium reports a SOCKS5 authentication error, and links the [proxy spend cap](/en/budgets) you should set before an agent can purchase a session.
 
 The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough. A longer runnable sample lives in the [Playwright basic-session example](https://github.com/NexaLayer/nexalayer-examples/tree/main/playwright/basic-session).
 
-## How do I connect a NexaLayer session to Playwright?
+## How do I set a Playwright proxy or SOCKS5 proxy with a NexaLayer session?
 
 Create and poll the session with the [Sessions API](/en/api/sessions) only after you have read the live product price and obtained owner approval. `POST /v1/sessions` does not return proxy credentials. When the session is `active`, read them in the process that will connect:
 
