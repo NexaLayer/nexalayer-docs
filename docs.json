@@ -21,6 +21,7 @@
           "en/playwright",
           "en/puppeteer",
           "en/browser-use",
+          "en/stagehand",
           "en/concepts/session-layer",
           "en/api/authentication",
           "en/api/products",
