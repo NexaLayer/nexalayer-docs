@@ -1,6 +1,6 @@
 ---
-title: Proxy Sessions for Browser Use AI Agents
-description: "Browser Use proxy setup: map a NexaLayer session into your installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap."
+title: Browser Use Proxy with NexaLayer Sessions
+description: "Browser Use proxy setup with a NexaLayer session: version-pinned ProxySettings example, SOCKS5 local relay, customProxy vs session, 402 BUDGET_EXCEEDED."
 structuredData:
   "@type": FAQPage
   mainEntity:
@@ -30,9 +30,9 @@ structuredData:
           In application cleanup, stop the Browser Use task, close a local relay if you started one, and DELETE the NexaLayer session (or call nexalayer_terminate_session). Keep that cleanup in application code, not in the browsing prompt. A timeout is not a reason to bypass a destination's limits.
 ---
 
-# Proxy Sessions for Browser Use AI Agents
+Give a Browser Use agent a NexaLayer proxy session, then add a hard proxy spend cap. This page shows version-pinned examples for Browser Use 0.x, explains what changed in Browser Use 1.0, and covers the authentication and configuration pitfalls to watch for. It also links the [proxy spend cap](/en/budgets) you should set before the agent can purchase a session.
 
-Give a Browser Use agent a NexaLayer proxy session, then add a hard proxy spend cap. This page shows a minimum field mapping you can copy into the Browser Use version you have installed, lists the authentication and configuration pitfalls to watch for, and links the [proxy spend cap](/en/budgets) you should set before the agent can purchase a session.
+Browser Use 0.x accepts a local `proxy` / `ProxySettings` on a local browser. Browser Use 1.0 removed the local `proxy` option (see the [Browser Use migration guide](https://docs.browser-use.com/open-source/migrating)); Cloud browsers take `cloud_proxy_country_code` instead.
 
 The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.
 
@@ -46,7 +46,44 @@ GET /v1/sessions/{session_id}?include_credentials=true
 
 Map `proxy.host`, `proxy.port`, `proxy.username`, and `proxy.password` into the browser profile or browser-session proxy configuration supported by your installed Browser Use version. Keep the fields separate. Do not depend on `proxy.full_url`, and do not log credentials, the credential response, or `proxy.full_url`. Session create examples use `"protocol": "socks5"`. Static sessions support SOCKS5 only; requesting another protocol for a static session returns HTTP 400.
 
-The following is a minimum field-mapping sample, not a version-pinned SDK constructor. Pass `proxyConfig` into the proxy settings your installed version actually documents.
+### Version-pinned example: Browser Use 0.x ProxySettings
+
+**Pinned to browser-use 0.x (`<1`).** The following example uses Browser Use 0.13.14 (checked 2026-12-08). Browser Use 1.0 removed the local `proxy` option; only Cloud browsers take `cloud_proxy_country_code`.
+
+```bash
+pip install 'browser-use<1'
+```
+
+```python
+import asyncio
+from browser_use import Agent, Browser
+from browser_use.browser.profile import ProxySettings
+
+# upstream = fields from GET /v1/sessions/{id}?include_credentials=true,
+# read in private process memory. Do not log credentials or proxy.full_url.
+# local_relay = unauthenticated relay on 127.0.0.1 that authenticates
+# to the upstream NexaLayer SOCKS5 endpoint (see /en/playwright).
+browser = Browser(
+    proxy=ProxySettings(
+        server=local_relay,  # e.g. "http://127.0.0.1:8000" from your relay
+        bypass="localhost,127.0.0.1",
+    )
+)
+
+async def main():
+    agent = Agent(
+        task="Open the target page and report the exit IP",
+        llm=llm,
+        browser_session=browser
+    )
+    await agent.run()
+
+asyncio.run(main())
+```
+
+The `server` field requires a full URL with scheme, such as `http://127.0.0.1:8000` or `socks5://host:1080`. When the upstream NexaLayer session is authenticated SOCKS5, start a local unauthenticated relay bound to `127.0.0.1` that handles upstream authentication, then pass the relay's address as `server`. The relay is a third-party helper (for example `proxy-chain`), not a NexaLayer SDK dependency. See the [Playwright](/en/playwright) page for the same local-relay approach; it applies to any framework that starts a local Chromium or Playwright browser.
+
+The minimum field-mapping sample below works for other versions that document their proxy constructor. Pass `proxyConfig` into the proxy settings your installed version supports.
 
 ```js
 // Map fields from GET /v1/sessions/{id}?include_credentials=true
@@ -82,7 +119,54 @@ Map the current session fields into the proxy configuration your installed versi
 
 If that version starts a local Playwright or Chromium browser, it is subject to the same authenticated-SOCKS5 limit described on the [Playwright](/en/playwright) page: the browser reports `Browser does not support socks5 proxy authentication` when `username` and `password` are passed with a `socks5://` server (Playwright issue [10567](https://github.com/microsoft/playwright/issues/10567)). `page.authenticate()` also does not replace SOCKS5 authentication; see the [Puppeteer](/en/puppeteer) page. In that case, start a local unauthenticated relay bound to `127.0.0.1` that authenticates to the upstream NexaLayer SOCKS5 endpoint, then point Browser Use at the local address. Switching a NexaLayer static session to HTTP is not a documented path.
 
-If you use Browser Use Cloud's `customProxy`, that is the hosted browser product's own proxy setting. It is not the same product path as a NexaLayer Session. Do not describe a NexaLayer session as a bundled Browser Use Cloud residential proxy, and do not merge the two configuration surfaces into one example.
+### TypeScript mapping: NexaLayer session fields to Browser Use proxy fields
+
+The following table maps NexaLayer session fields to Browser Use 0.x `ProxySettings` (local) and Browser Use Cloud `customProxy` (hosted, enterprise). Use only a protocol both sides document.
+
+| NexaLayer session read (`include_credentials=true`) | Browser Use 0.x `ProxySettings` (local) | Browser Use Cloud `customProxy` (hosted, enterprise) | Note |
+|---|---|---|---|
+| `proxy.protocol` (`socks5` in examples) | scheme in `server` (`socks5://…`) | `protocol` = `"http"` or `"https"` only | Protocol mismatch: static NexaLayer sessions are SOCKS5 only |
+| `proxy.host` | host part of `server` | `host` | Keep separate from port |
+| `proxy.port` | port part of `server` | `port` | — |
+| `proxy.username` | `username` | `username` | Do not log |
+| `proxy.password` | `password` | `password` | Do not log |
+| `proxy.full_url` | do not use | do not use | Contains credentials; never depend on it |
+| — | `bypass` | — | Optional; keep local calls off the proxy |
+
+The TypeScript snippet below is a mapping helper for the local-relay path. It is not an official NexaLayer or Browser Use SDK. The npm package `browser-use` is an unofficial TypeScript port and is not covered by this page.
+
+```typescript
+type NexaLayerProxy = {
+  protocol: "socks5" | string;
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+};
+
+// Local unauthenticated relay URL returned by your relay helper,
+// e.g. "http://127.0.0.1:8000"
+function toBrowserUseProxySettings(localRelayUrl: string) {
+  return { server: localRelayUrl, bypass: "localhost,127.0.0.1" };
+}
+
+// Direct (non-relay) form, only where the browser accepts the protocol
+// with credentials
+function toDirectServer(p: NexaLayerProxy) {
+  return `${p.protocol}://${p.host}:${p.port}`;
+}
+```
+
+### Browser Use Cloud customProxy vs a NexaLayer Session
+
+Browser Use Cloud `customProxy` and a NexaLayer Session are separate product paths. Do not describe a NexaLayer session as a bundled Browser Use Cloud residential proxy, and do not merge the two configuration surfaces into one example.
+
+| | Browser Use Cloud `customProxy` | NexaLayer Session |
+|---|---|---|
+| What it is | The hosted-browser product's setting for bringing your own proxy on a Cloud browser or agent run (top-level on `POST /api/v4/browsers`, `browserSettings.customProxy` on runs) | A proxy session NexaLayer creates, rotates, and terminates for your agent, with per-key and daily budget caps |
+| Access | Enterprise feature; no access returns 403 | NexaLayer API key; MCP `npx -y @nexalayer/mcp` |
+| Protocols documented | `http`, `https` | Session create examples use `socks5`; static sessions SOCKS5 only |
+| Runs a browser? | Yes, Browser Use hosts the browser | No. NexaLayer is the network session layer only |
 
 A NexaLayer spend cap also does not replace Browser Use's own usage or plan limits. Configure each control separately, and verify the exit IP from inside the proxied browser context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap).
 
@@ -91,6 +175,22 @@ A NexaLayer spend cap also does not replace Browser Use's own usage or plan limi
 A Browser Use loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
 
 Set the cap before the agent can purchase a session. If a purchase would exceed the cap, NexaLayer rejects it with HTTP 402 `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. Treat that 402 as a stop, not an automatic retry. Details are on [Spend limits and alerts](/en/budgets) and in the [error reference](/en/errors).
+
+### Troubleshooting: 402 BUDGET_EXCEEDED before the Browser Use task starts
+
+When session creation returns HTTP 402 `BUDGET_EXCEEDED`, follow these steps in the agent's application code:
+
+1. **Stop. Do not retry and do not start Browser Use without a proxy.** No session was reserved, no charge was taken, and the key was not paused automatically. A silent direct-connect fallback is not allowed.
+
+2. **Tell it apart from `INSUFFICIENT_BALANCE`.** Both are HTTP 402. `BUDGET_EXCEEDED` means a per-key or daily cap would be exceeded, or the owner paused the key. `INSUFFICIENT_BALANCE` means the account balance cannot cover the charge; recharge the account.
+
+3. **Read the budget:** `GET /v1/account/budget` (MCP: `nexalayer_get_budget`). If `paused` is true, the owner paused the key; ask the owner to unpause. Otherwise, ask the owner to raise the cap or approve a smaller purchase.
+
+4. **After the owner changes the budget**, retry with a **new** `Idempotency-Key`. The original key replays its stored response for 24 hours, including the error.
+
+5. **If the create outcome is unclear** (timeout), resolve the original request under the idempotency rules before creating another purchase. See the cleanup section and [errors](/en/errors) for retry behavior.
+
+See [Spend limits and alerts](/en/budgets) for how to set the cap and [error codes](/en/errors#budget_exceeded) for the full 402 error semantics.
 
 A target-site HTTP 429 is a signal to back off or stop, as appropriate for that destination. It is not a reason to bypass the destination's limits. A NexaLayer health recommendation of `consider_rotate` or `rotate_now` is also not permission to evade those limits. See [telemetry and health](/en/api/telemetry-health) and the spend-cap walkthrough for how to report the event and read health.
 
