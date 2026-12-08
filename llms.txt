@@ -18,6 +18,7 @@ NexaLayer is a session-based proxy layer for AI agents and browser automation.
 - [Playwright AI agents](https://docs.nexalayer.net/en/playwright.md): Connect a NexaLayer SOCKS5 session to Playwright, including the Chromium authenticated-SOCKS5 limit, a local relay workaround, and a link to the proxy spend cap.
 - [Puppeteer AI agents](https://docs.nexalayer.net/en/puppeteer.md): Pass a NexaLayer session into Puppeteer; `page.authenticate()` does not satisfy SOCKS5 auth — use a local relay, then cap proxy spend.
 - [Browser Use AI agents](https://docs.nexalayer.net/en/browser-use.md): Map a NexaLayer session into the installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap.
+- [Stagehand AI agents](https://docs.nexalayer.net/en/stagehand.md): Attach a NexaLayer session to a local Stagehand browser through an unauthenticated local relay, keep Browserbase proxy settings separate, and cap proxy spend.
 - [Raw OpenAPI](https://docs.nexalayer.net/api-reference/openapi.json)
 - [Terms](https://nexalayer.net/terms.html)
 - [Privacy and logging](https://nexalayer.net/privacy.html)

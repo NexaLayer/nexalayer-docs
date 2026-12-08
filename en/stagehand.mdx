@@ -1,0 +1,169 @@
+---
+title: Stagehand Proxy for Local AI Agents
+description: Use a NexaLayer session as a proxy for local Stagehand. It rejects authenticated local proxies; bridge with a local relay, then cap spend and clean up.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I use a NexaLayer session as a proxy for local Stagehand?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Create a NexaLayer SOCKS5 session, poll until active, then read credentials with include_credentials=true. Start a local unauthenticated relay bound to 127.0.0.1 that authenticates upstream to NexaLayer. Launch the local Stagehand browser with only the relay address as the proxy server—no username or password, since Stagehand v4 raises "Authenticated local browser proxies are not supported yet" and v3 passes only the server to Chrome. Verify the exit IP from inside the browser context, report events, and terminate in cleanup.
+    - "@type": Question
+      name: Why does Stagehand say Authenticated local browser proxies are not supported yet?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Stagehand's local browser launch passes only the proxy server to Chrome. Stagehand v4 actively raises that error when you set username or password. This is a Stagehand local-launch limitation, not a NexaLayer credential rejection. Use a local unauthenticated relay on 127.0.0.1 that authenticates upstream to the NexaLayer SOCKS5 session, and point Stagehand only at that local address.
+    - "@type": Question
+      name: Does NexaLayer work with Stagehand on Browserbase?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          This page covers local Stagehand only. Browserbase environments have their own browser and proxy settings, which you configure separately through Stagehand and Browserbase documentation. NexaLayer is a session-based proxy layer; it does not host browsers and does not replace Browserbase.
+    - "@type": Question
+      name: Why does an automated browser need a proxy spend cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          A Stagehand loop can keep consuming paid proxy traffic after an LLM budget still looks healthy. A NexaLayer cap (key_limit_usd and UTC daily_limit_usd) limits dollars spent on paid network proxy sessions, not LLM tokens and not a hosted-browser run fee. Set the cap before the agent can purchase a session, and treat HTTP 402 BUDGET_EXCEEDED as a stop, not an automatic retry or an automatic key pause.
+    - "@type": Question
+      name: How do I clean up the session after the browser closes?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          In a finally block, close the Stagehand browser, close the local relay if you started one, and DELETE the NexaLayer session or call nexalayer_terminate_session. Clean up even after a timeout or a failed launch. A timeout is not a reason to bypass a destination's limits.
+---
+
+# Proxy Sessions for Local Stagehand AI Agents
+
+Attach a NexaLayer proxy session to a **local** Stagehand browser. Stagehand does not accept authenticated local proxies, so this page uses a local unauthenticated relay that authenticates to the upstream NexaLayer SOCKS5 session. It also links the [proxy spend cap](/en/budgets) you should set before an agent can purchase a session, and the cleanup step.
+
+The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.
+
+## How do I use a NexaLayer session as a proxy for local Stagehand?
+
+Create and poll the session with the [Sessions API](/en/api/sessions) only after you have read the live product price and obtained owner approval. When the session is `active`, read credentials in the process that will connect:
+
+```text
+GET /v1/sessions/{session_id}?include_credentials=true
+```
+
+Map `proxy.host`, `proxy.port`, `proxy.username`, and `proxy.password` as separate fields. Do not depend on `proxy.full_url`, and do not log credentials, the credential response, or `proxy.full_url`. Session create examples use `"protocol": "socks5"`. Static sessions support SOCKS5 only; requesting another protocol for a static session returns HTTP 400.
+
+Application code manages the network lifecycle:
+
+1. Read the current product price and budget; get owner approval for any paid session.
+2. Create the session (`POST /v1/sessions`, `"protocol": "socks5"`, `Idempotency-Key`) and poll until `active`.
+3. Read credentials with `include_credentials=true`; map fields separately; never log them or `proxy.full_url`.
+4. Start a local unauthenticated relay bound to `127.0.0.1` that authenticates upstream (for example `proxy-chain` `anonymizeProxy()`, a third-party tool, not a NexaLayer SDK).
+5. Launch the local Stagehand browser with the **relay address** as the proxy `server` (no username or password).
+6. Verify the exit IP from inside the browser context.
+7. Report events and read health between retries; terminate in cleanup.
+
+### Stagehand v4 (current `latest`): local browser launch
+
+```ts
+// Illustrative — confirm field names against your installed Stagehand version.
+// https://docs.stagehand.dev/v4/configuration/browser (Advanced local configuration)
+import { localBrowser, Stagehand } from "@browserbasehq/stagehand";
+
+// local = unauthenticated relay on 127.0.0.1 (e.g. from proxy-chain anonymizeProxy()).
+// Do NOT pass username/password here: Stagehand v4 raises
+// "Authenticated local browser proxies are not supported yet".
+const browser = await localBrowser.launch({
+  proxy: { server: local },
+});
+const stagehand = await Stagehand.create({ browser });
+```
+
+Stagehand v4 actively raises that error when you set `username` or `password` on the local proxy. Pass only the `server`. See the version mapping table below for details.
+
+### Stagehand v3 (`env: "LOCAL"`)
+
+```ts
+// v3 local launch passes only proxy.server / proxy.bypass to Chrome
+// (--proxy-server, --proxy-bypass-list).
+import { Stagehand } from "@browserbasehq/stagehand";
+
+const stagehand = new Stagehand({
+  env: "LOCAL",
+  localBrowserLaunchOptions: {
+    proxy: { server: local }, // unauthenticated relay address
+  },
+});
+await stagehand.init();
+```
+
+Stagehand v3 uses `env: "LOCAL"` and `localBrowserLaunchOptions`. It passes only `server` and `bypass` to Chrome, not `username` or `password`.
+
+### Version mapping table
+
+| Stagehand | Local launch shape | Proxy field | Authenticated proxy |
+| --- | --- | --- | --- |
+| v4 (`latest`, checked 4.5.0) | `localBrowser.launch({...})` → `Stagehand.create({ browser })` | `proxy: { server, username, password }` | Raises: `Authenticated local browser proxies are not supported yet` |
+| v3 (`v3-latest`, 3.7.4) | `new Stagehand({ env: "LOCAL", localBrowserLaunchOptions })` | `localBrowserLaunchOptions.proxy: { server, bypass, username, password }` | Local launcher passes only `server` / `bypass` to Chrome |
+
+Confirm these field names against the installed version's documentation before running in production. After the browser is connected, verify the exit IP from inside the proxied context as described on the [spend-cap walkthrough](/en/browser-agent-spend-cap). Report telemetry and read [session health](/en/api/telemetry-health) between retries.
+
+## Why does Stagehand say "Authenticated local browser proxies are not supported yet"?
+
+Stagehand's local browser launch passes only the proxy `server` to Chrome. Stagehand v4 actively raises `"Authenticated local browser proxies are not supported yet"` when you set a proxy `username` or `password`. This is a Stagehand local-launch limitation, not evidence that NexaLayer rejected the credential.
+
+The workaround: start a local unauthenticated relay bound to `127.0.0.1` that performs upstream SOCKS5 authentication to NexaLayer, and point Stagehand at only that local address. The relay authenticates; Stagehand sees an unauthenticated local proxy.
+
+The same authenticated-SOCKS5 browser limit appears if you launch Chromium from [Playwright](/en/playwright) or [Puppeteer](/en/puppeteer). Those pages describe the framework-specific connection shape; reuse this local-relay approach rather than copying a long workaround into every integration.
+
+### SOCKS5 vs HTTP scheme in the proxy `server`
+
+The `proxy.server` value you pass to Stagehand goes into Chrome's `--proxy-server`. NexaLayer session examples use `"protocol": "socks5"`. Static sessions are SOCKS5 only; requesting another protocol for a static session returns HTTP 400. Switching a NexaLayer static session to HTTP is not a documented path.
+
+The relay you start for Stagehand exposes a local unauthenticated address (for example `http://127.0.0.1:1080`). Do not embed NexaLayer credentials in the URL you give Stagehand.
+
+## Does NexaLayer work with Stagehand on Browserbase?
+
+This page covers **local** Stagehand only. Stagehand's Browserbase environment has its own browser and proxy settings, which you configure separately through Stagehand and Browserbase documentation (for example `browserbase.launch()` with its `proxies` setting for Browserbase's built-in residential proxies).
+
+NexaLayer is a session-based proxy layer. It does not host browsers, and it does not replace Browserbase. If you want to use Browserbase's built-in proxies in a Browserbase environment, follow Stagehand and Browserbase documentation. Do not merge the two configuration surfaces into one example.
+
+### Stagehand with Playwright
+
+Stagehand v3 can share a browser with Playwright through CDP. The proxy is decided at browser launch, so the same local relay applies to both Stagehand and Playwright. See [Playwright proxy and SOCKS5 for AI agents](/en/playwright) for the Chromium authenticated-SOCKS5 limit and the local relay setup.
+
+## Why does an automated browser need a proxy spend cap?
+
+A Stagehand loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
+
+Set the cap before the agent can purchase a session. If a purchase would exceed the cap, NexaLayer rejects it with HTTP 402 `BUDGET_EXCEEDED`. No session is reserved, no charge is taken, and the API key is not paused automatically. Treat that 402 as a stop, not an automatic retry. Details are on [Spend limits and alerts](/en/budgets) and in the [error reference](/en/errors).
+
+A target-site HTTP 429 or 403 is a signal to back off or stop, as appropriate for that destination. It is not a reason to bypass the destination's limits. A NexaLayer health recommendation of `consider_rotate` or `rotate_now` is also not permission to evade those limits. See [telemetry and health](/en/api/telemetry-health) and the spend-cap walkthrough for how to report the event and read health.
+
+### Rotation: dynamic vs static sessions
+
+Dynamic sessions support rotation. You can rotate a dynamic session for reasons including `http_403`, `http_429`, `timeout`, or `captcha`. See [Sessions API](/en/api/sessions) for the full list.
+
+**Static sessions normally do not rotate.** To replace a static session, renew it, terminate it, or create a new one. Do not write that static sessions rotate based on health recommendations. A health recommendation is a signal for your application code to decide on; NexaLayer does not automatically rotate sessions for you.
+
+## How do I clean up the session after the browser closes?
+
+Keep cleanup in `finally`:
+
+1. Close the Stagehand browser if it was opened.
+2. Close the local relay if you started one.
+3. `DELETE /v1/sessions/{session_id}`, or call `nexalayer_terminate_session`, if you retained a session ID.
+
+Clean up after a failed launch or a timeout as well as after a successful run. A timeout is not a reason to bypass a destination's limits, and it does not by itself prove that the proxy failed. If creation's outcome is uncertain, resolve the original request under the documented idempotency rules before creating another purchase. See the [spend-cap walkthrough](/en/browser-agent-spend-cap) for the full cleanup sequence and [errors](/en/errors) for retry behavior.
+
+## Related docs
+
+- [Playwright](/en/playwright)
+- [Puppeteer](/en/puppeteer)
+- [Browser Use](/en/browser-use)
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Sessions API](/en/api/sessions)
+- [Telemetry and health](/en/api/telemetry-health)
+- [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`)
+- [Error codes](/en/errors)
+- [Session Layer](/en/concepts/session-layer)
