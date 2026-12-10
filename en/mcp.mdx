@@ -1,15 +1,48 @@
 ---
 title: NexaLayer MCP Server for AI Agents
-description: Install NexaLayer in Claude, Cursor, Codex, and other MCP clients with one npx command.
+description: Install the official NexaLayer MCP server (npx -y @nexalayer/mcp) in Claude Desktop, Claude Code, Cursor, or Codex to manage proxy sessions with hard spend caps.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I install and configure the NexaLayer MCP server?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Run npx -y @nexalayer/mcp as a stdio MCP server and set NEXALAYER_API_KEY in the client environment (for example inside mcpServers in Claude Desktop or Cursor, or via claude mcp add in Claude Code). Request an API key and one-time trial credit at https://www.nexalayer.net/agents/.
+    - "@type": Question
+      name: Does NexaLayer charge per MCP tool call?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          No. Read-only MCP tools such as nexalayer_list_products, nexalayer_get_budget, nexalayer_session_health, and nexalayer_check_status incur no charge. Billed spend meters paid proxy resources (dynamic traffic and static session charges), not LLM tokens and not every MCP tool call.
+    - "@type": Question
+      name: Can an MCP client discover NexaLayer tools without an API key?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Yes. The @nexalayer/mcp stdio server starts and responds to initialize and tools/list without NEXALAYER_API_KEY, and public status tools (nexalayer_check_status, nexalayer_known_issues) work without a key. Set NEXALAYER_API_KEY for account, session, and budget tool calls.
+    - "@type": Question
+      name: How are proxy credentials protected in MCP tool responses?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          nexalayer_create_session never returns proxy credentials. nexalayer_get_session and nexalayer_rotate_session omit proxy.username, proxy.password, and proxy.full_url by default unless include_credentials=true is explicitly passed when the calling process needs to connect. Never log returned credentials or include them in support tickets.
 ---
 
-Install the official package in one command:
+Install the official **NexaLayer MCP server** (`@nexalayer/mcp`, registry `io.github.NexaLayer/nexalayer`) so AI coding and browser agents in Claude Desktop, Claude Code, Cursor, or Codex can discover proxy products, create bounded sessions, monitor health, and stay inside hard per-key and daily spend caps.
+
+## Install in one command
 
 ```bash
 npx -y @nexalayer/mcp
 ```
 
-First, [request an API key and one-time trial credit](https://www.nexalayer.net/agents/?source=mcp-docs). Then add the server to your MCP client:
+First, [request an API key and one-time trial credit](https://www.nexalayer.net/agents/?source=mcp-docs) (no card required for the trial).
+
+### Claude Desktop and Cursor (`mcpServers` JSON)
+
+Add the stdio server to your MCP client configuration (`claude_desktop_config.json` or `.cursor/mcp.json`):
 
 ```json
 {
@@ -17,14 +50,106 @@ First, [request an API key and one-time trial credit](https://www.nexalayer.net/
     "nexalayer": {
       "command": "npx",
       "args": ["-y", "@nexalayer/mcp"],
-      "env": { "NEXALAYER_API_KEY": "agk_your_key" }
+      "env": {
+        "NEXALAYER_API_KEY": "agk_your_key"
+      }
     }
   }
 }
 ```
 
-Tools cover product discovery, Session creation and rotation, health, usage, budgets, and alerts. Session creation and budget changes are consequential writes: keep client-side owner approval enabled and use a unique idempotency key.
+### Claude Code CLI
 
-The tool catalog separates read operations from paid or policy-changing actions. Read products, prices, health, usage, and current budget before requesting human approval for session creation or budget changes. Spend limits meter network proxy resource usage, not LLM tokens and not every MCP tool call. See [Spend limits and alerts](/en/budgets).
+```bash
+claude mcp add nexalayer \
+  -e NEXALAYER_API_KEY=agk_your_key \
+  -- npx -y @nexalayer/mcp
+```
 
-`nexalayer_rotate_session` sends `include_credentials` as a query parameter (default `false`). Proxy username, password, and `full_url` are omitted unless it is `true`. Session creation does not take that flag. If create fails with `PRICE_MISMATCH`, re-read products and retry; no order was placed. See [Error codes](/en/errors).
+### Docker (stdio)
+
+If you prefer a container over `npx`, build from the [`nexalayer-agent`](https://github.com/NexaLayer/nexalayer-agent) repository and run in stdio mode (no exposed port):
+
+```bash
+docker build -t nexalayer-mcp ./mcp
+docker run -i --rm \
+  -e NEXALAYER_API_KEY="$NEXALAYER_API_KEY" \
+  nexalayer-mcp
+```
+
+### Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NEXALAYER_API_KEY` | For authenticated tools | API key sent in `X-API-Key`. Omit only for `initialize`, `tools/list`, and public status checks. |
+| `NEXALAYER_BASE_URL` | Optional | Override default API base URL (`https://api.nexalayer.net/v1`). |
+
+## Available MCP tools (16 tools)
+
+The catalog separates read-only inspection from paid or policy-changing writes. Keep client-side owner approval enabled for `nexalayer_create_session` and `nexalayer_set_budget`.
+
+### Product discovery & session lifecycle
+
+| Tool | Purpose | Charges / Side effects |
+| --- | --- | --- |
+| `nexalayer_list_products` | List the compact, paginated catalog of available dynamic and static products and current USD prices. | Read-only (no charge) |
+| `nexalayer_create_session` | Create a dynamic or static proxy session with an `Idempotency-Key`. Omits proxy credentials. | **Paid write** — deducts from account balance |
+| `nexalayer_get_session` | Read session status and proxy host/port/protocol. Credentials omitted unless `include_credentials=true`. | Read-only (no charge) |
+| `nexalayer_rotate_session` | Rotate an active dynamic session when health recommends it. Credentials omitted unless `include_credentials=true`. | May affect paid usage |
+| `nexalayer_terminate_session` | Terminate a session and release its underlying resource. Early termination does not imply a refund. | No new charge |
+| `nexalayer_session_health` | Read `health_score`, `risk_level`, `success_rate`, and rotation recommendation (`ok`, `consider_rotate`, `rotate_now`, `pause`). | Read-only (no charge) |
+| `nexalayer_session_usage` | Read traffic and request usage for a session. | Read-only (no charge) |
+
+### Budgets, balance & billing audit
+
+| Tool | Purpose | Charges / Side effects |
+| --- | --- | --- |
+| `nexalayer_get_budget` | Read `key_limit_usd`, UTC `daily_limit_usd`, current spend, pause state, and next reset time. | Read-only (no charge) |
+| `nexalayer_set_budget` | Configure per-key and daily spend caps, alert thresholds, and key pause state. | **Policy write** (keep owner approval on) |
+| `nexalayer_usage_alerts` | Read actionable budget-threshold alerts. | Read-only (no charge) |
+| `nexalayer_get_balance` | Read account USD balance and trial-credit status. | Read-only (no charge) |
+| `nexalayer_list_transactions` | List billing transactions for audit and reconciliation. | Read-only (no charge) |
+
+### Service status, known issues & support
+
+| Tool | Purpose | Charges / Side effects |
+| --- | --- | --- |
+| `nexalayer_check_status` | Check component status (`api`, `sessions`, `billing`, `catalog`, `upstream_network`) and active incidents. | Public read-only (no key, no charge) |
+| `nexalayer_known_issues` | Look up known issues and runnable workarounds by `error_code` before retrying or filing a ticket. | Public read-only (no key, no charge) |
+| `nexalayer_report_issue` | File a support ticket; recent `request_id`s and error codes from the MCP session attach automatically. | No charge (never include secrets) |
+| `nexalayer_get_ticket` | Check ticket status, severity (`S1`–`S4`), events, and workaround updates. | Read-only (no charge) |
+
+## Safe autonomous workflow & error handling
+
+1. Call `nexalayer_list_products` to read the live `product_no` and current USD price.
+2. Call `nexalayer_get_budget` (and `nexalayer_get_balance`) to verify remaining spend headroom.
+3. Ask the human owner to approve any paid session creation or budget change.
+4. Call `nexalayer_create_session` with a unique `Idempotency-Key`.
+   - On HTTP **409 `PRICE_MISMATCH`**: no order was placed; re-read products and retry once with a new quote.
+   - On HTTP **402 `BUDGET_EXCEEDED`** or **`INSUFFICIENT_BALANCE`**: stop and ask the owner; do not auto-retry. After the owner tops up or raises the cap, retry with a **new** `Idempotency-Key` (the old key replays the stored 402 for 24 hours).
+5. Poll `nexalayer_get_session` until `status` is `active`, then read credentials with `include_credentials=true` only in the process that connects the browser.
+6. Monitor `nexalayer_session_health`, rotate dynamic sessions only when recommended, and call `nexalayer_terminate_session` in cleanup.
+
+See [Error codes](/en/errors) and [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap) for the complete end-to-end walkthrough.
+
+## Frequently asked questions
+
+### Does NexaLayer charge per MCP tool call?
+
+No. Billed spend meters paid network proxy resources (dynamic traffic and static session charges), not LLM tokens and not every MCP tool call. Discovery, health, budget reads, and status checks have no charge. See [Spend limits and alerts](/en/budgets).
+
+### Can an MCP client discover NexaLayer tools without an API key?
+
+Yes. `npx -y @nexalayer/mcp` starts and answers MCP `initialize` and `tools/list` without `NEXALAYER_API_KEY`, and public operational tools (`nexalayer_check_status`, `nexalayer_known_issues`) require no key. Set `NEXALAYER_API_KEY` before calling account, session, or budget tools.
+
+### How are proxy credentials protected in MCP tool responses?
+
+`nexalayer_create_session` does not accept `include_credentials` and never returns proxy passwords. `nexalayer_get_session` and `nexalayer_rotate_session` send `include_credentials` as a query parameter (default `false`), omitting `proxy.username`, `proxy.password`, and `proxy.full_url` unless you explicitly pass `include_credentials=true`. Never log proxy credentials or paste them into `nexalayer_report_issue`.
+
+## Related docs
+
+- [NexaLayer for AI agents](/en/agents)
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Playwright](/en/playwright), [Puppeteer](/en/puppeteer), [Browser Use](/en/browser-use), [Stagehand](/en/stagehand), and [Rebrowser](/en/rebrowser)
+- [Products API](/en/api/products), [Sessions API](/en/api/sessions), and [Error codes](/en/errors)
