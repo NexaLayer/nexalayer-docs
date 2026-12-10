@@ -3,8 +3,6 @@ title: Session API
 description: 创建、查询、轮换、续费和终止 NexaLayer Session。
 ---
 
-# Session API
-
 Session API 是 NexaLayer 的核心。写操作建议携带 `Idempotency-Key`。创建前请用 `GET https://api.nexalayer.net/v1/public/products` 核对 `product_no`。示例使用 `dynamic_2`（2026-11-29 时在现网目录中），库存可能变化。
 
 ## 创建 Session
@@ -39,6 +37,8 @@ Dynamic Session 的 `quantity` 表示 GB，可以使用小数；Static Session �
   "project_id": "game"
 }
 ```
+
+静态购买模式下，请先携带 API Key 调用 `GET /v1/products/regions`，按目标产品在 `static_locations` 中对应的 `country_code` 和可选 `city_code` 传参。省略 `duration` 将默认采用该产品的目录租期；如果显式传入，必须与产品声明的 `duration` 和 `duration_unit` 一致。受理成功返回 HTTP 202，请轮询 `GET /v1/sessions/{session_id}` 获取开通结果；如遇超时，先核对已有订单再决定是否重试。
 
 ## 查询 Session
 

@@ -3,8 +3,6 @@ title: Set a proxy spending cap for a browser agent and verify the exit IP
 description: Set a per-key proxy spend cap, install NexaLayer with npx -y @nexalayer/mcp, create a session, and verify the exit IP and country from Playwright or Browser Use.
 ---
 
-# Set a proxy spending cap for a browser agent and verify the exit IP
-
 Set a human-approved proxy budget first, connect the official NexaLayer MCP with `npx -y @nexalayer/mcp`, then create an approved session and check its exit from inside the browser. This walkthrough connects those steps without treating a model's ability to call tools as permission to spend more money.
 
 The result is a bounded network-proxy task: the owner sets the allowance, the agent uses the selected session, and cleanup releases the resource. For IP continuity, use the documented static-session path, which normally does not rotate. An exit check verifies one observation, not a permanent identity guarantee.
@@ -13,7 +11,7 @@ The result is a bounded network-proxy task: the owner sets the allowance, the ag
 
 You will configure a budget, connect Claude or Cursor to the network-proxy MCP, select a live product, verify IP and country, and optionally compare two countries' latency. You will also distinguish target-site 429 responses from NexaLayer API rate limits and clean up after timeouts.
 
-You need a funded NexaLayer account, an API key available securely to your client, a working Node.js/npx environment, and a browser integration you control. Use only destinations and tasks you are authorized to access, under the [terms](https://nexalayer.net/terms.html). Stop when a destination denies the task; this is not a guide to defeating access controls.
+You need a funded NexaLayer account, an API key available securely to your client, a working Node.js/npx environment, and a browser integration you control. Use only destinations and tasks you are authorized to access, under the [terms](https://www.nexalayer.net/terms). Stop when a destination denies the task; this is not a guide to defeating access controls.
 
 The budget covers proxy resources, not LLM tokens, browser-hosting charges, or all agent costs. The MCP manages network sessions; it is not a general MCP gateway or a replacement for your browser automation tools.
 
@@ -87,7 +85,7 @@ curl "https://api.nexalayer.net/v1/public/products"
 
 Select an available product and inspect its `product_no`, `price`, `currency`, and `unit`, plus the relevant country and session type. Keep prices cached for no more than 60 seconds. An earlier tutorial's product identifier is not a promise of inventory.
 
-Examples in this page may use `dynamic_2`. Always confirm that `product_no` against `GET https://api.nexalayer.net/v1/public/products` at purchase time; do not use retired identifiers such as `dynamic_dyn3` or `out_dynamic_1`. A full catalog pagination on 2026-11-29 19:50:28 Asia/Singapore (`next_cursor` exhausted, `data.total` 95) showed only dynamic SKU `dynamic_2` at $0.23/GB; shared static prices at $1.06 and $2.72/month; and exclusive static prices from $1.43 to $5.88/month. No $0.75 price appeared. That is a dated observation, not a current quote — inventory can flicker, and the live API is authoritative.
+Examples in this page may use `dynamic_2`. Always confirm that `product_no` against `GET https://api.nexalayer.net/v1/public/products` at purchase time; do not use retired identifiers such as `dynamic_dyn3` or `out_dynamic_1`. Reference launch figures (observed 2026-11-29) showed dynamic SKU `dynamic_2` at \$0.23/GB, shared static at \$1.06 and \$2.72/month, and exclusive static from \$1.43 to \$5.88/month. That is a dated observation, not a current quote — inventory can change, and the live API is authoritative.
 
 Build the purchase from the current [Sessions API](/en/api/sessions) contract. Set `session_type`, the copied live `product_no`, `quantity`, and `protocol` as appropriate. Dynamic quantities are GB and may be fractional; static quantities count IPs and must be integers. The protocol defaults to `socks5`, and static proxies support SOCKS5 only; requesting another protocol for static returns 400.
 

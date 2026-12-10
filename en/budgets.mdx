@@ -48,8 +48,6 @@ structuredData:
           Yes, if the workflow will purchase a NexaLayer session. An LLM-gateway budget or a hosted-browser run cap does not meter NexaLayer paid proxy sessions, and a NexaLayer cap does not replace those other controls. Official documentation for some platform spending limits also states that tools, hosted compute, or delayed enforcement can leave part of agent spend outside an immediate hard cap. Configure and monitor each meter separately.
 ---
 
-# Spend limits and alerts
-
 An **AI agent residential proxy spending limit** should bound what the agent can spend on network access, not what its model can spend on tokens. NexaLayer lets an account owner set a per-key USD cap and a UTC daily USD cap for paid proxy sessions. A purchase that would exceed either limit is rejected with `402 BUDGET_EXCEEDED`; it does not reserve a session or automatically pause the API key.
 
 Start with a funded account, a deliberately small limit, and an approved task. Read the current budget before creating a paid session. If the task needs more than the approved amount, stop and ask the owner rather than changing the limit to make the purchase succeed.
@@ -158,7 +156,7 @@ Use `npx -y @nexalayer/mcp` for the official MCP. See [MCP setup](/en/mcp) for c
 
 A budget is a safety control, not the billing ledger. Reconcile purchases and charges through [billing](/en/billing). Large or unusual purchases still need owner approval even if they fit under a numeric cap.
 
-Read [pricing](/en/pricing) for billing concepts, then retrieve `GET https://api.nexalayer.net/v1/public/products` at purchase time for identifiers, prices, currency, and units. If an example uses `dynamic_2`, confirm that `product_no` is still in the live catalog; do not use retired identifiers such as `dynamic_dyn3` or `out_dynamic_1`. A full catalog pagination on 2026-11-29 19:50:28 Asia/Singapore (`next_cursor` exhausted, `data.total` 95) showed dynamic inventory at $0.23/GB (`dynamic_2` only), shared static prices at $1.06 and $2.72/month, and exclusive static prices from $1.43 to $5.88/month. No $0.75 price appeared. That is a dated observation, not a quote — inventory can flicker, and the live API is authoritative. Do not calculate an allowance from a cached marketing price or assume every product uses the same quantity unit.
+Read [pricing](/en/pricing) for billing concepts, then retrieve `GET https://api.nexalayer.net/v1/public/products` at purchase time for identifiers, prices, currency, and units. If an example uses `dynamic_2`, confirm that `product_no` is still in the live catalog; do not use retired identifiers such as `dynamic_dyn3` or `out_dynamic_1`. Reference launch figures (observed 2026-11-29) showed dynamic inventory at \$0.23/GB (`dynamic_2`), shared static at \$1.06 and \$2.72/month, and exclusive static from \$1.43 to \$5.88/month. That is a dated observation, not a quote — inventory can change, and the live API is authoritative. Do not calculate an allowance from a cached marketing price or assume every product uses the same quantity unit.
 
 ## What is a NexaLayer spend limit?
 

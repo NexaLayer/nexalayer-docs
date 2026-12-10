@@ -3,8 +3,6 @@ title: Products
 description: List dynamic and static products and choose the product_no for a session.
 ---
 
-# Products
-
 Products define which resource should back a session. Use `product_no` when creating a session.
 
 For evaluation before signup, read the public starting-price view without an API key:
@@ -13,9 +11,9 @@ For evaluation before signup, read the public starting-price view without an API
 curl "https://api.nexalayer.net/v1/public/products"
 ```
 
-It reports openAgent's current product prices and availability with a cache TTL of no more than 60 seconds. Use the authenticated endpoint below for the binding product quote before purchase.
+It reports NexaLayer's current product prices and availability with a cache TTL of no more than 60 seconds. Use the authenticated endpoint below for the binding product quote before purchase.
 
-Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). As of 2026-11-29 19:50:28 Asia/Singapore, a full pagination (`next_cursor` exhausted, `data.total` 95) showed dynamic **\$0.23/GB** (`dynamic_2`); shared static at **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. No \$0.75 price appeared. The live API is authoritative and inventory can change.
+Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference launch figures (observed 2026-11-29): dynamic **\$0.23/GB** (`dynamic_2`); shared static **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change.
 
 ```bash
 curl "https://api.nexalayer.net/v1/products?type=all" \
@@ -42,8 +40,11 @@ Common fields:
 | `type` | `dynamic` or `static` |
 | `sharing` | `exclusive` or `shared` |
 | `available` | Whether the product can currently be purchased; dynamic products do not use static inventory checks |
-| `country` / `city` | Country and city codes |
-| `price`, `currency`, `unit` | Current openAgent-backed quote |
+| `country` / `city` | Country and city names or codes |
+| `city_code` | Optional normalized city code for static products; pair with `country_code` from `GET /v1/products/regions` (`static_locations`) when creating a static purchase session |
+| `duration` | Catalog term length for static products (for example `30` or `1`) |
+| `duration_unit` | Unit code for `duration` (`1` = day, `3` = month; for example `30`/`1` = 30 days, `1`/`3` = 1 month). Omit `duration` in `POST /v1/sessions` to use the catalog term, or pass a value matching the product's advertised term |
+| `price`, `currency`, `unit` | Current NexaLayer quote |
 | `stock` | Current static inventory when applicable |
 | `project_required` | Whether a static product needs a project |
 
