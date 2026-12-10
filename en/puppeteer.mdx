@@ -1,6 +1,6 @@
 ---
-title: Proxy Sessions for Puppeteer AI Agents
-description: Put a proxy in front of Puppeteer. See when page.authenticate() works for HTTP proxies, why it fails for NexaLayer SOCKS5 sessions, and how to use a local relay.
+title: Puppeteer Proxy Server and SOCKS5 Sessions for AI Agents
+description: Configure a Puppeteer proxy server with a NexaLayer SOCKS5 session. Compare --proxy-server, createBrowserContext, puppeteer-proxy, and local relay auth.
 structuredData:
   "@type": FAQPage
   mainEntity:
@@ -22,6 +22,18 @@ structuredData:
         "@type": Answer
         text: >-
           If proxy.protocol is socks5, launching Chrome with --proxy-server and then calling page.authenticate() is not a runnable SOCKS5 setup. page.authenticate() supplies HTTP credentials to the target site or an HTTP proxy; it does not replace SOCKS5 auth. Chromium also does not support authenticated SOCKS5 in the same way Playwright documents username and password for HTTP(S) proxies. Use a local unauthenticated relay instead of switching a NexaLayer static session to HTTP, which is not a documented path.
+    - "@type": Question
+      name: How do I use a different proxy per Puppeteer browser context?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Start one local unauthenticated relay per NexaLayer session, then pass each relay URL to browser.createBrowserContext({ proxyServer: localRelay }). That isolates proxy traffic per browser context inside one Puppeteer process without calling page.authenticate() for SOCKS5. Close every context, local relay, and NexaLayer session in finally.
+    - "@type": Question
+      name: Should I use --proxy-server with a local relay or a puppeteer-proxy package?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Use --proxy-server (or createBrowserContext({ proxyServer })) pointed at a local unauthenticated relay for NexaLayer SOCKS5 sessions. Request-interception packages such as puppeteer-proxy intercept page-level HTTP/HTTPS requests inside Node rather than proxying the full Chromium network stack, so they can miss WebSocket or non-page traffic and require separate handling for SOCKS5. A browser-level local relay routes Chromium traffic cleanly while keeping upstream SOCKS5 credentials out of browser flags and logs.
     - "@type": Question
       name: Why does an automated browser need a proxy spend cap?
       acceptedAnswer:
@@ -96,7 +108,52 @@ NexaLayer sessions are documented as SOCKS5. Session create examples use `"proto
 
 Chromium also does not support passing SOCKS5 credentials the way official Playwright documentation describes `username` and `password` for HTTP(S) proxies. The same limitation appears in Playwright as `Browser does not support socks5 proxy authentication` (see the [Playwright integration](/en/playwright) and Playwright issue [10567](https://github.com/microsoft/playwright/issues/10567)). Embedding credentials in a `socks5://` URL and assuming they will be honored can fail silently.
 
-Switching the session to HTTP is not a documented path for NexaLayer static sessions, and it is not the workaround to use here. Keep the session on SOCKS5, start a local unauthenticated relay bound to `127.0.0.1`, point `--proxy-server` at that local address, and do not call `page.authenticate()` for SOCKS5. If you also use [Browser Use](/en/browser-use) with a local Chromium browser, apply the same relay approach.
+Switching the session to HTTP is not a documented path for NexaLayer static sessions, and it is not the workaround to use here. Keep the session on SOCKS5, start a local unauthenticated relay bound to `127.0.0.1`, point `--proxy-server` at that local address, and do not call `page.authenticate()` for SOCKS5. If you also use [Browser Use](/en/browser-use) or [Rebrowser](/en/rebrowser) with a local Chromium browser, apply the same relay approach.
+
+## How do I use a different proxy per Puppeteer browser context?
+
+When concurrent tasks need separate exit IPs inside one Puppeteer process, avoid sharing one global `--proxy-server` flag across all tabs. Instead, start a dedicated local unauthenticated relay on `127.0.0.1` for each active NexaLayer session and assign each relay to its own isolated browser context with `browser.createBrowserContext({ proxyServer })`:
+
+```js
+import puppeteer from "puppeteer";
+import { anonymizeProxy, closeAnonymizedProxy } from "proxy-chain";
+
+// Each relay bridges to its own active NexaLayer SOCKS5 session.
+const relayA = await anonymizeProxy(upstreamSessionA);
+const relayB = await anonymizeProxy(upstreamSessionB);
+const browser = await puppeteer.launch();
+
+try {
+  const ctxA = await browser.createBrowserContext({ proxyServer: relayA });
+  const ctxB = await browser.createBrowserContext({ proxyServer: relayB });
+
+  const [pageA, pageB] = await Promise.all([ctxA.newPage(), ctxB.newPage()]);
+  await Promise.all([
+    pageA.goto("https://httpbin.org/ip"),
+    pageB.goto("https://httpbin.org/ip"),
+  ]);
+} finally {
+  await browser.close();
+  await Promise.all([
+    closeAnonymizedProxy(relayA, true),
+    closeAnonymizedProxy(relayB, true),
+  ]);
+  // Also terminate both NexaLayer sessions via DELETE /v1/sessions/{id}.
+}
+```
+
+Keep one-to-one cleanup: close the browser, close every local relay, and terminate every NexaLayer session in `finally` so no idle session stays open after a partial failure.
+
+## Should I use `--proxy-server` with a local relay or a `puppeteer-proxy` package?
+
+Developers searching for `puppeteer-proxy` often encounter Node request-interception wrappers that hook `page.setRequestInterception(true)` and forward individual requests through a proxy. For NexaLayer SOCKS5 sessions, browser-level routing (`--proxy-server` or `createBrowserContext({ proxyServer })` pointed at a local relay) is the recommended default:
+
+| Approach | How traffic flows | Tradeoffs with NexaLayer SOCKS5 |
+| --- | --- | --- |
+| **`--proxy-server` / `createBrowserContext` + local relay** | Chromium routes page, subresource, and WebSocket traffic through `127.0.0.1`; the relay handles upstream SOCKS5 auth. | Recommended. Full browser-level transport, works cleanly with authenticated SOCKS5, and keeps credentials out of page hooks. |
+| **Request-interception wrapper (`puppeteer-proxy` style)** | Node intercepts HTTP/HTTPS requests on a single page and replays them via an HTTP client. | Can miss WebSocket/worker traffic, adds Node-side TLS/header differences, and requires per-page hook setup. |
+
+If you are migrating from a request-interception helper to per-session isolation, pair `browser.createBrowserContext({ proxyServer })` with one local relay per NexaLayer session instead of re-implementing proxy forwarding inside `page.on("request")`.
 
 ## Why does an automated browser need a proxy spend cap?
 
@@ -122,4 +179,4 @@ Clean up after a failed launch or a timeout as well as after a successful run. A
 - [Spend limits and alerts](/en/budgets)
 - [Sessions API](/en/api/sessions) and [telemetry and health](/en/api/telemetry-health)
 - [MCP setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [error codes](/en/errors)
-- [Playwright](/en/playwright), [Browser Use](/en/browser-use), and [Stagehand](/en/stagehand)
+- [Playwright](/en/playwright), [Browser Use](/en/browser-use), [Stagehand](/en/stagehand), and [Rebrowser](/en/rebrowser)

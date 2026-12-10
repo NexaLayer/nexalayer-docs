@@ -1,0 +1,156 @@
+---
+title: Rebrowser Proxy Setup with NexaLayer Sessions
+description: Connect a NexaLayer SOCKS5 proxy session to rebrowser-playwright or rebrowser-puppeteer via a local relay, match exit region, and enforce hard proxy spend caps.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I connect a NexaLayer proxy session to Rebrowser?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Create and poll a NexaLayer session after reading the live product price and obtaining owner approval. Once the session is active, call GET /v1/sessions/{session_id}?include_credentials=true in private process memory and map host, port, username, and password separately. Because rebrowser-playwright and rebrowser-puppeteer launch Chromium, authenticated socks5:// URLs are not natively supported in the browser; start a local unauthenticated relay bound to 127.0.0.1 that authenticates upstream to NexaLayer, point Rebrowser at that local address, and close the browser, relay, and session in finally.
+    - "@type": Question
+      name: Why does Rebrowser inherit Chromium's SOCKS5 authentication error?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          rebrowser-playwright and rebrowser-puppeteer patch automation runtime leaks on top of Playwright and Puppeteer, but network proxy handling still runs inside Chromium. Passing username and password with a socks5:// proxy server fails in Playwright-based launches ("Browser does not support socks5 proxy authentication") and page.authenticate() does not complete SOCKS5 negotiation in Puppeteer-based launches. Keep the NexaLayer session on SOCKS5 and bridge it through a local unauthenticated relay bound to 127.0.0.1.
+    - "@type": Question
+      name: How should I align Rebrowser region, DNS, and session type with a NexaLayer proxy?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Query GET /v1/products/regions with your API key to pick a valid country_code and optional city_code, then configure matching timezoneId and locale on your browser context when your workflow requires regional consistency. Keep proxy credentials out of browser prompts and logs, use dynamic sessions for controlled rotation with traffic billing, and use static sessions for long-lived single-identity runs (static sessions are SOCKS5 only and do not rotate automatically).
+    - "@type": Question
+      name: Why does a Rebrowser agent still need a NexaLayer proxy spend cap?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          A Rebrowser loop can keep consuming paid proxy traffic even while an LLM budget looks healthy. NexaLayer key_limit_usd and UTC daily_limit_usd caps meter paid proxy sessions only—not model tokens or hosted-browser fees. Set the cap before autonomous runs and treat HTTP 402 BUDGET_EXCEEDED as a hard stop rather than an automatic retry.
+    - "@type": Question
+      name: How do I clean up the Rebrowser proxy relay and NexaLayer session?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          In a finally block, close the Rebrowser browser instance, close the local relay, and terminate the NexaLayer session with DELETE /v1/sessions/{session_id} or nexalayer_terminate_session. Always clean up after failed launches or timeouts as well as successful runs.
+---
+
+Connect a NexaLayer proxy session to **Rebrowser** (`rebrowser-playwright` or `rebrowser-puppeteer`), including authenticated SOCKS5, regional matching, and hard proxy spend caps. This page gives copy-pasteable minimum setups for both Rebrowser variants and explains how Chromium's proxy rules apply.
+
+The full lifecycle — setting a cap, installing the official MCP server with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.
+
+## How do I connect a NexaLayer proxy session to Rebrowser?
+
+Create and poll the session with the [Sessions API](/en/api/sessions) only after reading the live product price from `GET /v1/public/products` (or authenticated `GET /v1/products`) and obtaining owner approval. `POST /v1/sessions` does not return proxy credentials. When the session is `active`, fetch credentials only in the process that will start the local relay:
+
+```text
+GET /v1/sessions/{session_id}?include_credentials=true
+```
+
+Map `protocol`, `host`, `port`, `username`, and `password` as separate fields in private memory. Do not depend on `proxy.full_url`, and never log credentials, the credential response, or `proxy.full_url`. Session create examples use `"protocol": "socks5"`, and static sessions support SOCKS5 only (requesting another protocol for a static session returns HTTP 400).
+
+Because both `rebrowser-playwright` and `rebrowser-puppeteer` drive Chromium, authenticated SOCKS5 credentials should be terminated in a local unauthenticated relay bound to `127.0.0.1` (for example `proxy-chain`, a third-party helper and not a NexaLayer SDK dependency). Point Rebrowser only at that local address.
+
+### Option A: `rebrowser-playwright`
+
+```js
+import { chromium } from "rebrowser-playwright";
+import { anonymizeProxy, closeAnonymizedProxy } from "proxy-chain";
+
+// Map fields from GET /v1/sessions/{id}?include_credentials=true
+// in private process memory. Do not log credentials or proxy.full_url.
+const upstream = `socks5://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`;
+const local = await anonymizeProxy(upstream);
+const browser = await chromium.launch({
+  proxy: { server: local },
+});
+
+try {
+  const context = await browser.newContext({
+    // Align locale/timezone with the selected proxy region when needed.
+    locale: "en-US",
+    timezoneId: "America/New_York",
+  });
+  const page = await context.newPage();
+  await page.goto("https://httpbin.org/ip");
+} finally {
+  await browser.close();
+  await closeAnonymizedProxy(local, true);
+  // Also DELETE /v1/sessions/{session_id} (or nexalayer_terminate_session).
+}
+```
+
+### Option B: `rebrowser-puppeteer`
+
+```js
+import puppeteer from "rebrowser-puppeteer";
+import { anonymizeProxy, closeAnonymizedProxy } from "proxy-chain";
+
+// Map fields from GET /v1/sessions/{id}?include_credentials=true
+// in private process memory. Do not log credentials or proxy.full_url.
+const upstream = `socks5://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`;
+const local = await anonymizeProxy(upstream);
+const browser = await puppeteer.launch({
+  args: [`--proxy-server=${local}`],
+});
+
+try {
+  const page = await browser.newPage();
+  // Do not call page.authenticate() for a SOCKS5 session.
+  await page.goto("https://httpbin.org/ip");
+} finally {
+  await browser.close();
+  await closeAnonymizedProxy(local, true);
+  // Also DELETE /v1/sessions/{session_id} (or nexalayer_terminate_session).
+}
+```
+
+Placeholders such as `username`, `password`, `host`, and `port` are not real credentials. Confirm the current Rebrowser and relay-tool APIs before deploying in production. After launching, verify the exit IP from inside the proxied page as described in the [spend-cap walkthrough](/en/browser-agent-spend-cap), then report execution events and read [session health](/en/api/telemetry-health) between retries.
+
+## Why does Rebrowser inherit Chromium's SOCKS5 authentication error?
+
+Rebrowser patches runtime automation signals on top of Playwright and Puppeteer, but proxy transport and authentication still run through Chromium:
+
+- In **`rebrowser-playwright`**, passing `username` and `password` alongside a `socks5://` proxy triggers Chromium/Playwright's limit (`Browser does not support socks5 proxy authentication`, see [Playwright issue 10567](https://github.com/microsoft/playwright/issues/10567)), or fails with `net::ERR_SOCKS_CONNECTION_FAILED` if credentials are embedded in the URL.
+- In **`rebrowser-puppeteer`**, `page.authenticate()` supplies HTTP authentication headers and does not perform SOCKS5 username/password negotiation (see [Puppeteer proxy setup](/en/puppeteer)).
+
+Switching a NexaLayer static session to HTTP is not supported (it returns HTTP 400). Keep the upstream NexaLayer session on `socks5`, let the local `127.0.0.1` relay handle upstream SOCKS5 authentication, and point Rebrowser strictly at the local relay URL.
+
+## How should I align Rebrowser region, DNS, and session type with a NexaLayer proxy?
+
+| Concern | Recommended setup |
+| --- | --- |
+| **Region selection** | Call `GET /v1/products/regions` with your API key to read valid `country_code` and optional `city_code` values (`static_locations` for static purchases) before calling `POST /v1/sessions`. |
+| **Locale & timezone** | Set `locale` and `timezoneId` on the browser context to match the proxy exit region when running geo-sensitive QA or localization checks. |
+| **Dynamic vs. static session** | Choose `dynamic` (traffic-billed) when you need controlled rotation across runs; choose `static` (duration-billed, SOCKS5 only) when operating your own logged-in accounts or fixed-region verification. Static sessions do not rotate automatically. |
+| **Credential isolation** | Keep session creation and credential reads in application code outside LLM prompts; never print `proxy.full_url` to stdout or browser console logs. |
+
+## Why does a Rebrowser agent still need a NexaLayer proxy spend cap?
+
+An unattended Rebrowser workflow can keep retrying and consuming paid proxy traffic even while an LLM token budget still looks healthy. A NexaLayer cap (`key_limit_usd` and UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions only—it does not count LLM tokens, model-gateway spend, or hosted-browser fees.
+
+Set the cap before allowing the agent to create sessions. If a purchase would exceed the cap, NexaLayer returns HTTP 402 `BUDGET_EXCEEDED`: no session is reserved, no charge is taken, and the API key is not paused automatically. Treat HTTP 402 as a stop and ask the owner before retrying with a new `Idempotency-Key`. See [Spend limits and alerts](/en/budgets) and [Error codes](/en/errors).
+
+Use Rebrowser and NexaLayer only on destinations and tasks you are authorized to access under the [terms](https://www.nexalayer.net/terms). A target-site HTTP 429 or block response is a signal to back off or stop—not permission to evade a destination's access controls or rate limits.
+
+## How do I clean up the Rebrowser proxy relay and NexaLayer session?
+
+Always place cleanup inside `finally` so resources are released on both success and failure:
+
+1. Close the Rebrowser browser instance if it was launched.
+2. Close the local relay bound to `127.0.0.1`.
+3. Call `DELETE /v1/sessions/{session_id}` (or `nexalayer_terminate_session` over MCP) if a session ID was created.
+
+Clean up after failed launches and timeouts as well as completed tasks. If session creation timed out with an uncertain result, resolve the original request under the documented idempotency rules before creating another purchase.
+
+## Related docs
+
+- [Playwright proxy and SOCKS5](/en/playwright)
+- [Puppeteer proxy server and SOCKS5](/en/puppeteer)
+- [Browser Use proxy setup](/en/browser-use)
+- [Stagehand local proxy setup](/en/stagehand)
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Sessions API](/en/api/sessions) and [Products API](/en/api/products)
+- [MCP server setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [Error codes](/en/errors)
