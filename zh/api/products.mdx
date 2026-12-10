@@ -3,9 +3,7 @@ title: 产品
 description: 查询动态和静态网络资源产品，并选择适合 Session 的 product_no。
 ---
 
-# 产品
-
-公开价格以线上接口 `GET https://api.nexalayer.net/v1/public/products` 为准。截至 2026-11-29 19:50:28（Asia/Singapore）完整分页（`next_cursor` 已穷尽，`data.total` 95）显示：动态代理 **\$0.23/GB**（`dynamic_2`）；共享静态 **\$1.06**、**\$2.72/月**；独享静态 **\$1.43–\$5.88/月**。未见 \$0.75。库存与价格可能变化，购买前应以当时接口或 `/public/products`、登录后的 `/products` 返回值为准。
+公开价格以线上接口 `GET https://api.nexalayer.net/v1/public/products` 为准。参考上线价（2026-11-29 观测）：动态代理 **\$0.23/GB**（`dynamic_2`）；共享静态 **\$1.06**、**\$2.72/月**；独享静态 **\$1.43–\$5.88/月**。库存与价格可能变化，购买前应以实时 `/public/products` 或登录后的 `/products` 返回值为准。
 
 产品列表用于选择创建 Session 时的 `product_no`。
 
@@ -34,8 +32,11 @@ curl "https://api.nexalayer.net/v1/products?type=all" \
 | `type` | `dynamic` 或 `static` |
 | `sharing` | `exclusive` 或 `shared` |
 | `available` | 当前是否可购买；动态产品不使用静态库存判断 |
-| `country` / `city` | 国家和城市代码 |
-| `price` / `currency` / `unit` | openAgent 当前价格 |
+| `country` / `city` | 国家和城市名称或代码 |
+| `city_code` | 静态产品可选标准城市代码；静态购买模式下单时，配合 `GET /v1/products/regions` 返回的 `static_locations` 中的 `country_code` 一起传入 |
+| `duration` | 静态产品目录租期数值（例如 `30` 或 `1`） |
+| `duration_unit` | `duration` 对应的租期单位编码（`1` 表示天、`3` 表示月；例如 `30`/`1` 为 30 天，`1`/`3` 为 1 个月）。调用 `POST /v1/sessions` 省略 `duration` 时默认使用目录租期，传入时须与商品声明一致 |
+| `price` / `currency` / `unit` | NexaLayer 当前报价 |
 | `stock` | 静态产品库存（适用时） |
 | `project_required` | 静态共享产品是否需要项目 |
 

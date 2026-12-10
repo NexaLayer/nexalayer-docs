@@ -36,8 +36,6 @@ structuredData:
           In a finally block, close the Stagehand browser, close the local relay if you started one, and DELETE the NexaLayer session or call nexalayer_terminate_session. Clean up even after a timeout or a failed launch. A timeout is not a reason to bypass a destination's limits.
 ---
 
-# Proxy Sessions for Local Stagehand AI Agents
-
 Attach a NexaLayer proxy session to a **local** Stagehand browser. Stagehand does not accept authenticated local proxies, so this page uses a local unauthenticated relay that authenticates to the upstream NexaLayer SOCKS5 session. It also links the [proxy spend cap](/en/budgets) you should set before an agent can purchase a session, and the cleanup step.
 
 The full lifecycle — setting a cap, installing the official MCP with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page does not repeat that walkthrough.

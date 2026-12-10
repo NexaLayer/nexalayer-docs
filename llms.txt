@@ -20,8 +20,8 @@ NexaLayer is a session-based proxy layer for AI agents and browser automation.
 - [Browser Use AI agents](https://docs.nexalayer.net/en/browser-use.md): Map a NexaLayer session into the installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap.
 - [Stagehand AI agents](https://docs.nexalayer.net/en/stagehand.md): Attach a NexaLayer session to a local Stagehand browser through an unauthenticated local relay, keep Browserbase proxy settings separate, and cap proxy spend.
 - [Raw OpenAPI](https://docs.nexalayer.net/api-reference/openapi.json)
-- [Terms](https://nexalayer.net/terms.html)
-- [Privacy and logging](https://nexalayer.net/privacy.html)
-- [SLA](https://nexalayer.net/sla.html)
-- [Refund policy](https://nexalayer.net/refund.html)
-- [Status](https://nexalayer.net/status.html)
+- [Terms](https://www.nexalayer.net/terms)
+- [Privacy and logging](https://www.nexalayer.net/privacy)
+- [SLA](https://www.nexalayer.net/sla)
+- [Refund policy](https://www.nexalayer.net/refund)
+- [Status](https://www.nexalayer.net/status)

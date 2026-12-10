@@ -3,8 +3,6 @@ title: Session API
 description: Create, read, rotate, renew, and terminate NexaLayer sessions.
 ---
 
-# Session API
-
 The Session API is the core NexaLayer surface. Send `Idempotency-Key` on write operations.
 
 ## Create a session
@@ -41,6 +39,8 @@ A static session may include:
   "project_id": "game"
 }
 ```
+
+For static sessions in purchase mode, call `GET /v1/products/regions` with your API key and pass the selected product's `country_code` and optional `city_code` from `static_locations`. Omit `duration` to use the product's catalog term; if provided, `duration` must match the product's advertised `duration` and `duration_unit`. An accepted session returns HTTP 202 — poll `GET /v1/sessions/{session_id}` for its provisioning outcome and check the existing order before placing another after a timeout.
 
 ## Get a session
 
