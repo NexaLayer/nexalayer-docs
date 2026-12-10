@@ -84,6 +84,8 @@ docker run -i --rm \
 | `NEXALAYER_API_KEY` | For authenticated tools | API key sent in `X-API-Key`. Omit only for `initialize`, `tools/list`, and public status checks. |
 | `NEXALAYER_BASE_URL` | Optional | Override default API base URL (`https://api.nexalayer.net/v1`). |
 
+> **Container proxy note (`ALL_PROXY=socks5h://`)**: If your MCP container exports `ALL_PROXY=socks5h://...` or `all_proxy=socks5h://...`, Chromium-based browser tools (such as Playwright MCP) cannot parse the `socks5h://` scheme and will fail navigations with `ERR_EMPTY_RESPONSE`. Unset `ALL_PROXY`/`all_proxy` for the browser process and pass a local unauthenticated `127.0.0.1` relay explicitly (see [Playwright proxy setup](/en/playwright)).
+
 ## Available MCP tools (16 tools)
 
 The catalog separates read-only inspection from paid or policy-changing writes. Keep client-side owner approval enabled for `nexalayer_create_session` and `nexalayer_set_budget`.
