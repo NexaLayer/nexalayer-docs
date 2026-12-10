@@ -17,6 +17,12 @@ structuredData:
         text: >-
           Official Playwright documentation describes username and password for HTTP(S) proxies only. Passing those fields with a socks5:// server produces the browser error "Browser does not support socks5 proxy authentication" (Playwright issue 10567). That is a browser limitation, not a rejected NexaLayer credential. Switching the session to HTTP is not a documented path for NexaLayer static sessions. Use a local unauthenticated relay instead of embedding credentials in a socks5:// URL.
     - "@type": Question
+      name: Why does ALL_PROXY=socks5h:// cause ERR_EMPTY_RESPONSE in Chromium or Playwright MCP?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Chromium reads ALL_PROXY and all_proxy from the process environment, but it cannot parse the curl-specific socks5h:// scheme—so every HTTP(S) navigation fails with ERR_EMPTY_RESPONSE in containers or Playwright MCP setups that export ALL_PROXY=socks5h://. Unset ALL_PROXY/all_proxy for the browser process, keep the upstream NexaLayer session on socks5, and pass a local unauthenticated 127.0.0.1 relay explicitly in Playwright's proxy.server option.
+    - "@type": Question
       name: Why does an automated browser need a proxy spend cap?
       acceptedAnswer:
         "@type": Answer
@@ -77,11 +83,20 @@ Playwright and Chromium currently reject `username` and `password` on a `socks5:
 Browser does not support socks5 proxy authentication
 ```
 
-That message is a [browser limitation](https://github.com/microsoft/playwright/issues/10567), not evidence that NexaLayer rejected the credential. Official Playwright proxy options document `username` and `password` for HTTP(S) proxies only. Embedding credentials in a `socks5://` URL and assuming they will be honored can fail silently, for example with `net::ERR_SOCKS_CONNECTION_FAILED`.
+That message is a [browser limitation](https://github.com/microsoft/playwright/issues/10567), not evidence that NexaLayer rejected the credential. Official Playwright proxy options document `username` and `password` for HTTP(S) proxies only. Embedding credentials in a `socks5://` URL can fail with `net::ERR_SOCKS_CONNECTION_FAILED` or, in Chromium/Electron wrappers, an explicit error that Chromium/Electron sessions do not support SOCKS credentials.
 
 Switching the session to HTTP is not a documented path for NexaLayer static sessions, and it is not the workaround to use here. Keep the session on SOCKS5, start a local unauthenticated relay bound to `127.0.0.1` that performs upstream SOCKS5 authentication, and point Playwright at that local server only.
 
-The same SOCKS5 authentication limit applies if you launch Chromium from [Puppeteer](/en/puppeteer) or from a [Browser Use](/en/browser-use) version that starts a local Playwright or Chromium browser. Those pages describe the framework-specific connection shape; reuse this local-relay approach rather than copying a long workaround into every integration.
+The same SOCKS5 authentication limit applies if you launch Chromium from [Puppeteer](/en/puppeteer), [Rebrowser](/en/rebrowser), or a [Browser Use](/en/browser-use) version that starts a local Playwright or Chromium browser. Those pages describe the framework-specific connection shape; reuse this local-relay approach rather than copying a long workaround into every integration.
+
+## Why does `ALL_PROXY=socks5h://` cause `ERR_EMPTY_RESPONSE` in Chromium or Playwright MCP?
+
+In containerized agent and MCP environments, a shell or container image sometimes exports `ALL_PROXY=socks5h://...` or `all_proxy=socks5h://...` for `curl` and CLI tools. Chromium reads `ALL_PROXY` / `all_proxy` at launch, but **Chromium cannot parse the `socks5h://` scheme**—causing HTTP and HTTPS navigations to fail with `ERR_EMPTY_RESPONSE`.
+
+To fix it:
+
+1. Unset `ALL_PROXY` and `all_proxy` in the environment passed to Playwright / Chromium (keep them scoped to CLI tools that actually expect `socks5h://`).
+2. Do not rely on global proxy environment variables for authenticated SOCKS5 sessions. Instead, bridge your active NexaLayer `socks5` session through a local unauthenticated relay on `127.0.0.1` and pass that local URL explicitly via `proxy: { server: local }`.
 
 ## Why does an automated browser need a proxy spend cap?
 
