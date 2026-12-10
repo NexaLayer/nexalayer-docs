@@ -20,6 +20,7 @@ NexaLayer is a session-based proxy layer for AI agents and browser automation.
 - [Browser Use AI agents](https://docs.nexalayer.net/en/browser-use.md): Map a NexaLayer session into the installed Browser Use version, keep purchasing out of the prompt, and add a hard proxy spend cap.
 - [Stagehand AI agents](https://docs.nexalayer.net/en/stagehand.md): Attach a NexaLayer session to a local Stagehand browser through an unauthenticated local relay, keep Browserbase proxy settings separate, and cap proxy spend.
 - [Rebrowser proxy setup](https://docs.nexalayer.net/en/rebrowser.md): Connect a NexaLayer SOCKS5 session to rebrowser-playwright or rebrowser-puppeteer via a local 127.0.0.1 relay, match region via `/v1/products/regions`, and enforce proxy spend caps.
+- [Camoufox proxy and SOCKS5](https://docs.nexalayer.net/en/camoufox.md): Connect a NexaLayer SOCKS5 session to Camoufox using native RFC 1929 auth on standard launches or a 127.0.0.1 loopback relay when `persistent_context=True` hits `NS_ERROR_CONNECTION_REFUSED`, plus proxy spend caps.
 - [Raw OpenAPI](https://docs.nexalayer.net/api-reference/openapi.json)
 - [Terms](https://www.nexalayer.net/terms)
 - [Privacy and logging](https://www.nexalayer.net/privacy)

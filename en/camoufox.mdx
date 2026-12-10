@@ -1,0 +1,162 @@
+---
+title: Camoufox Proxy and SOCKS5 Setup with NexaLayer Sessions
+description: Connect a NexaLayer SOCKS5 proxy session to Camoufox. Use native RFC 1929 SOCKS5 auth for standard launches, fix persistent_context NS_ERROR_CONNECTION_REFUSED with a 127.0.0.1 relay, and cap spend.
+structuredData:
+  "@type": FAQPage
+  mainEntity:
+    - "@type": Question
+      name: How do I connect a NexaLayer SOCKS5 proxy session to Camoufox?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Read the live product price, obtain owner approval, create a NexaLayer SOCKS5 session, and poll until active. Call GET /v1/sessions/{session_id}?include_credentials=true in private process memory and map host, port, username, and password separately. Because Camoufox is Firefox-based, a standard launch supports RFC 1929 SOCKS5 username/password authentication directly via proxy={"server": "socks5://host:port", "username": username, "password": password} (optionally with geoip=True). Always close the browser and terminate the NexaLayer session in finally.
+    - "@type": Question
+      name: Why does Camoufox persistent_context=True fail with NS_ERROR_CONNECTION_REFUSED on authenticated SOCKS5?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          While standard Camoufox launches support native SOCKS5 username/password authentication, persistent_context=True runs with a persistent profile directory where certain Camoufox/camoucore builds do not deliver SOCKS5 credentials to the context, causing navigations to fail with NS_ERROR_CONNECTION_REFUSED. Keep the upstream NexaLayer session on SOCKS5 (static sessions are SOCKS5 only), start a local unauthenticated loopback relay bound to 127.0.0.1 that authenticates upstream to NexaLayer, and pass only the local relay URL in proxy={"server": local_relay}.
+    - "@type": Question
+      name: Does a local loopback relay handle UDP and WebRTC in Camoufox?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          No. A local TCP loopback relay proxies TCP traffic (HTTP and HTTPS) only; UDP and WebRTC do not traverse a TCP-only loopback relay. If you use a local relay with persistent_context=True, configure Camoufox geoip/WebRTC settings consistently with your target region, verify the exit IP from inside the proxied context, and close both the relay and NexaLayer session in finally.
+    - "@type": Question
+      name: How do I match region and choose dynamic vs static sessions for Camoufox?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Query GET /v1/products/regions with your API key to pick valid country_code and optional city_code values (from static_locations for static purchases). Use dynamic sessions (traffic-billed) for controlled rotation across short tasks, and static sessions (duration-billed, SOCKS5 only) for persistent profiles or long-lived single-identity runs on your own accounts. Pair Camoufox geoip=True with the session exit region when localization consistency is required.
+    - "@type": Question
+      name: How do I cap proxy spend and clean up a Camoufox session?
+      acceptedAnswer:
+        "@type": Answer
+        text: >-
+          Configure NexaLayer key_limit_usd and UTC daily_limit_usd caps before running unattended Camoufox tasks; these meter paid proxy sessions only, not LLM tokens. Treat HTTP 402 BUDGET_EXCEEDED as a hard stop. In finally, exit the Camoufox context manager, close any local loopback relay you started, and call DELETE /v1/sessions/{session_id} (or nexalayer_terminate_session).
+---
+
+Connect a NexaLayer **SOCKS5** proxy session to **Camoufox** (Python), covering both native RFC 1929 SOCKS5 authentication on standard launches and the `127.0.0.1` loopback-relay workaround when `persistent_context=True` fails with `NS_ERROR_CONNECTION_REFUSED`.
+
+The full lifecycle — setting a hard proxy spend cap, installing the official MCP server with `npx -y @nexalayer/mcp`, creating an approved session, and verifying the exit IP — is in [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap). This page focuses on Camoufox-specific proxy wiring.
+
+## How do I connect a NexaLayer SOCKS5 proxy session to Camoufox?
+
+Create and poll the session with the [Sessions API](/en/api/sessions) only after reading the live product price from `GET /v1/public/products` (or authenticated `GET /v1/products`) and obtaining owner approval. `POST /v1/sessions` does not return proxy credentials. When the session is `active`, fetch credentials in private process memory:
+
+```text
+GET /v1/sessions/{session_id}?include_credentials=true
+```
+
+Map `protocol`, `host`, `port`, `username`, and `password` as separate fields. Do not depend on `proxy.full_url`, and never log credentials, the credential response, or `proxy.full_url`. Session create examples use `"protocol": "socks5"`, and static sessions support SOCKS5 only (requesting another protocol for a static session returns HTTP 400).
+
+Unlike Chromium-based tools ([Playwright](/en/playwright), [Puppeteer](/en/puppeteer), [Stagehand](/en/stagehand), [Rebrowser](/en/rebrowser)), **Camoufox is Firefox-based and natively supports authenticated SOCKS5 (RFC 1929)** on a standard launch. You do **not** need a local relay for a standard non-persistent launch:
+
+```python
+from camoufox.sync_api import Camoufox
+
+# Map fields from GET /v1/sessions/{id}?include_credentials=true
+# in private process memory. Do not log credentials or proxy.full_url.
+proxy_config = {
+    "server": f"socks5://{host}:{port}",
+    "username": username,
+    "password": password,
+}
+
+try:
+    with Camoufox(
+        proxy=proxy_config,
+        geoip=True,  # Align timezone/locale with the proxy exit IP when needed
+        headless=True,
+    ) as browser:
+        page = browser.new_page()
+        page.goto("https://httpbin.org/ip")
+finally:
+    # Always DELETE /v1/sessions/{session_id} (or call nexalayer_terminate_session).
+    pass
+```
+
+Placeholders such as `host`, `port`, `username`, and `password` are not real credentials. Confirm the current Camoufox Python API in your installed version before deploying to production. After launching, verify the exit IP from inside the proxied page, report execution telemetry, and read [session health](/en/api/telemetry-health) between retries.
+
+## Why does Camoufox `persistent_context=True` fail with `NS_ERROR_CONNECTION_REFUSED` on authenticated SOCKS5?
+
+On standard Camoufox launches, passing `username` and `password` with `socks5://host:port` works via Firefox/Camoufox's native RFC 1929 SOCKS5 support. However, when running with **`persistent_context=True`** (backed by a local `user_data_dir`), certain Camoufox / `camoucore` builds fail to forward SOCKS5 credentials into the persistent context, causing every navigation to fail with:
+
+```text
+NS_ERROR_CONNECTION_REFUSED
+```
+
+Switching a NexaLayer static session to HTTP is not a supported workaround (static sessions are SOCKS5 only and return HTTP 400 for other protocols). Instead, if your `persistent_context=True` build hits `NS_ERROR_CONNECTION_REFUSED`:
+
+1. Keep the upstream NexaLayer session on `socks5`.
+2. Start a session-owned, **unauthenticated local loopback relay bound to `127.0.0.1`** that performs upstream SOCKS5 authentication to NexaLayer (for example a lightweight local forwarder such as `proxy-chain`, `gost`, or a small local bridge — third-party tools, not NexaLayer SDK dependencies).
+3. Pass **only** the local relay URL in `proxy={"server": local_relay}` (omit `username` and `password` in Camoufox):
+
+```python
+from camoufox.sync_api import Camoufox
+
+# local_relay = unauthenticated relay on 127.0.0.1 (e.g. "http://127.0.0.1:8123"
+# or "socks5://127.0.0.1:1080") that authenticates upstream to NexaLayer SOCKS5.
+try:
+    with Camoufox(
+        persistent_context=True,
+        user_data_dir="./camoufox-profile",
+        proxy={"server": local_relay},
+        geoip=True,
+        headless=True,
+    ) as context:
+        # With persistent_context=True, the returned object is the BrowserContext.
+        page = context.new_page()
+        page.goto("https://httpbin.org/ip")
+finally:
+    # 1. Close the local loopback relay.
+    # 2. DELETE /v1/sessions/{session_id} (or call nexalayer_terminate_session).
+    pass
+```
+
+| Camoufox launch mode | Authenticated NexaLayer SOCKS5 path | Notes |
+| --- | --- | --- |
+| **Standard launch (`persistent_context=False`)** | Native `proxy={"server": "socks5://host:port", "username": ..., "password": ...}` | Uses Firefox/Camoufox native RFC 1929 SOCKS5 auth; no local relay required. |
+| **Persistent profile (`persistent_context=True`)** | Test native auth on your build first; if navigation fails with `NS_ERROR_CONNECTION_REFUSED`, use a `127.0.0.1` unauthenticated local relay | Pass `proxy={"server": local_relay}` with no username/password; tear down the relay with the session. |
+
+## Does a local loopback relay handle UDP and WebRTC in Camoufox?
+
+No. A session-owned local loopback relay that bridges HTTP or SOCKS TCP connections is **TCP-only**: UDP and WebRTC traffic do not traverse a TCP-only loopback relay.
+
+When using `persistent_context=True` with a local relay:
+
+- Keep `geoip=True` (or explicit locale/timezone/WebRTC settings supported by your Camoufox version) aligned with your proxy region.
+- Verify the active exit IP from inside the proxied browser context before continuing the workflow (see [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)).
+- Do not embed proxy credentials inside `user_data_dir` files, browser command-line arguments, or logs.
+
+## How do I match region and choose dynamic vs static sessions for Camoufox?
+
+1. **Discover valid regions first**: Call `GET /v1/products/regions` with your API key to read supported `country_code` values and (for static purchases) `city_code` entries from `static_locations`.
+2. **Match catalog terms on static purchases**: Omit `duration` in `POST /v1/sessions` to use the product's catalog term, or pass a value matching the product's advertised `duration` and `duration_unit` (see [Products API](/en/api/products) and [Sessions API](/en/api/sessions)).
+3. **Choose the right session type**:
+   - **Dynamic sessions** (traffic-billed): best for short-lived tasks that need controlled rotation.
+   - **Static sessions** (duration-billed, SOCKS5 only): best for persistent profiles (`user_data_dir`), operating your own logged-in accounts, and fixed-region checks. Static sessions do not rotate automatically.
+
+## How do I cap proxy spend and clean up a Camoufox session?
+
+An unattended Camoufox agent loop can keep spending on paid proxy traffic even while an LLM token budget still looks healthy. Configure NexaLayer `key_limit_usd` and UTC `daily_limit_usd` caps before letting an agent create sessions—these caps meter paid proxy sessions only, not LLM tokens or hosted-browser fees. If a purchase exceeds the cap, NexaLayer returns HTTP 402 `BUDGET_EXCEEDED`: treat it as a hard stop, not an automatic retry. See [Spend limits and alerts](/en/budgets) and [Error codes](/en/errors).
+
+Use Camoufox and NexaLayer only on destinations and tasks you are authorized to access under the [terms](https://www.nexalayer.net/terms). A target-site HTTP 429 or block response is a signal to back off or stop, not permission to evade a destination's access controls or rate limits.
+
+Always clean up in `finally` (on both success and failure/timeout):
+
+1. Exit the `Camoufox(...)` context manager so the browser closes cleanly.
+2. Close the local `127.0.0.1` loopback relay if you started one.
+3. Call `DELETE /v1/sessions/{session_id}` (or `nexalayer_terminate_session` over MCP) if you retained a session ID.
+
+## Related docs
+
+- [Playwright proxy and SOCKS5](/en/playwright)
+- [Puppeteer proxy server and SOCKS5](/en/puppeteer)
+- [Browser Use proxy setup](/en/browser-use)
+- [Stagehand local proxy setup](/en/stagehand)
+- [Rebrowser proxy setup](/en/rebrowser)
+- [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap)
+- [Spend limits and alerts](/en/budgets)
+- [Products API](/en/api/products) and [Sessions API](/en/api/sessions)
+- [MCP server setup](/en/mcp) (`npx -y @nexalayer/mcp`) and [Error codes](/en/errors)
