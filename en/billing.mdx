@@ -19,6 +19,19 @@ Current billing policy:
 | Static Session resources | Live USD conversion from `/products` |
 | Session management | Free for now |
 
+## Check usage and balance
+
+Use `GET` with the base URL `https://api.nexalayer.net` and the `X-API-Key` header.
+
+| What to check | Method and path |
+| --- | --- |
+| Account balance | `GET /v1/billing/balance` |
+| Traffic and request usage for a session | `GET /v1/sessions/{session_id}/usage` |
+| Session list to find a `session_id` | `GET /v1/sessions` |
+| Top-ups and charges | `GET /v1/billing/transactions` |
+
+For dynamic sessions, upstream traffic may be aggregated by account and product. Check `traffic.source` for the scope. When a 404 includes `error.details.suggested_endpoints`, use the method and path in that field. Use `GET /v1/products` for the authenticated catalog or `GET /v1/public/products` for the public catalog.
+
 ## Pricing
 
 ```bash

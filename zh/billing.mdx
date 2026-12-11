@@ -19,6 +19,19 @@ IPProxy 后端 CNY 余额仍是唯一资金事实源。NexaLayer 使用 IPProxy 
 | Static Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Session 管理 | 暂时免费 |
 
+## 查看用量和余额
+
+以下接口都使用 `GET`，以 `https://api.nexalayer.net` 为基础地址，并通过 `X-API-Key` 认证。
+
+| 要查看的内容 | 方法和路径 |
+| --- | --- |
+| 账户余额 | `GET /v1/billing/balance` |
+| 单个会话的流量和请求用量 | `GET /v1/sessions/{session_id}/usage` |
+| 会话列表，用于查找 `session_id` | `GET /v1/sessions` |
+| 充值和扣费交易记录 | `GET /v1/billing/transactions` |
+
+动态会话的上游流量字段可能按账户和产品汇总。请查看响应中的 `traffic.source` 区分计量口径。404 返回 `error.details.suggested_endpoints` 时，请按其中的方法和路径重试。产品目录使用 `GET /v1/products`，免认证目录使用 `GET /v1/public/products`。
+
 ## 查询价格
 
 ```bash
