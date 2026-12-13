@@ -69,7 +69,7 @@ X-API-Key: ak_your_key
 ```json
 {
   "session_type": "dynamic",
-  "product_no": "dynamic_dyn3",
+  "product_no": "dynamic_2",
   "provisioning_mode": "existing",
   "resource_id": "optional-static-order-number",
   "quantity": 0.25,
@@ -82,6 +82,8 @@ X-API-Key: ak_your_key
   "rotation_interval_sec": 300
 }
 ```
+
+Confirm `product_no` against the live catalog. The `quantity: 0.25` field above is a paid-account example. Trial accounts must use Dynamic Proxy Pool 2 (`dynamic_2`) with `quantity` of **0.2 or less**.
 
 ## BillingResponse
 

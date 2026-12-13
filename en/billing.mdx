@@ -3,7 +3,7 @@ title: Billing
 description: Read balance, create recharge orders, and list transactions.
 ---
 
-IPProxy's backend CNY balance remains the single source of truth. NexaLayer displays balance, prices, and transactions in USD by converting them with IPProxy's current effective USD/CNY rate. NexaLayer does not maintain a second spendable wallet.
+The backend CNY balance remains the single source of truth. NexaLayer displays balance, prices, and transactions in USD by converting them with the current effective USD/CNY rate. NexaLayer does not maintain a second spendable wallet.
 
 Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference launch figures (observed 2026-11-29): dynamic **\$0.23/GB** (`dynamic_2`); shared static **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
 
@@ -13,7 +13,7 @@ Current billing policy:
 
 | Item | Price |
 | --- | --- |
-| Trial | One-time small credit granted automatically with a new email API Key |
+| Trial | Eligible new accounts may receive up to $1 in trial credit, subject to availability. Check your balance before ordering. Trial use is limited to Dynamic Proxy Pool 2 (`dynamic_2`), up to 0.2 GB per session, one active session at a time, up to three sessions per 24 hours, and at least 60 seconds between session starts. Static proxies require a top-up. |
 | Minimum top-up | USD 10, paid with USDT TRC20 |
 | Dynamic Session resources | Live USD conversion from `/products` |
 | Static Session resources | Live USD conversion from `/products` |
@@ -72,5 +72,5 @@ curl "https://api.nexalayer.net/v1/billing/transactions" \
 - send `Idempotency-Key` on write operations
 - after support configures a resource, create the Session with `provisioning_mode=existing` to avoid another order or charge
 - keep recharge, paid provisioning, and cleanup steps recoverable
-- a new email receives one automatic trial credit; retries never grant it twice
+- eligible new accounts may receive up to $1 in trial credit, subject to availability; repeating the API key request never grants credit twice
 
