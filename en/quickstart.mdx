@@ -36,7 +36,7 @@ The response does not include the API key. NexaLayer sends it to the mailbox:
 }
 ```
 
-The first request for a new email automatically receives a small one-time trial credit. Repeating the request resends the existing API key and never grants credit twice. No Telegram or manual approval is required.
+Eligible new accounts that request an API key on https://www.nexalayer.net/ may receive up to $1 in one-time trial credit, subject to availability. Trial credit can be used for Dynamic Proxy Pool 2 (`dynamic_2`) only, up to 0.2 GB per session, with one active session at a time, up to three sessions per 24 hours, and at least 60 seconds between session starts. Static proxies require a top-up. Repeating the request resends the existing API key and never grants credit twice.
 
 ```bash
 export NEXALAYER_API_KEY="ak_xxx"
@@ -53,7 +53,7 @@ Use the returned `product_no` when creating a session. Dynamic products work wel
 
 ## 3. Create a dynamic session
 
-Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products` at purchase time. This example uses `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change.
+Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products` at purchase time. This example uses `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change. Trial accounts must use `dynamic_2` with `quantity` of **0.2 or less**; paid accounts may request larger quantities.
 
 ```bash
 PRODUCT_NO="dynamic_2"
@@ -66,13 +66,13 @@ curl -X POST "$BASE_URL/sessions" \
     \"session_type\": \"dynamic\",
     \"product_no\": \"$PRODUCT_NO\",
     \"provisioning_mode\": \"existing\",
-    \"quantity\": 0.25,
+    \"quantity\": 0.2,
     \"protocol\": \"socks5\",
     \"rotation_mode\": \"on_demand\"
   }"
 ```
 
-`provisioning_mode=existing` attaches a resource already configured by support without placing an order or charging balance. Use `purchase` after recharging when you want to buy a new resource. Prices and balance are displayed in USD using IPProxy's current effective exchange rate; NexaLayer does not make a second debit.
+`provisioning_mode=existing` attaches a resource already configured by support without placing an order or charging balance. Use `purchase` after recharging when you want to buy a new resource. Prices and balance are displayed in USD using the current effective exchange rate; NexaLayer does not make a second debit.
 
 Session creation is asynchronous. A successful accepted response usually starts with `status=creating`.
 

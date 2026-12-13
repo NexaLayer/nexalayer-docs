@@ -21,7 +21,7 @@ curl -X POST "https://api.nexalayer.net/v1/sessions" \
   }'
 ```
 
-For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase. Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products`. Examples use `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change.
+For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase. Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products`. Examples use `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change. The `quantity: 0.25` example below is for paid accounts. Trial accounts must use Dynamic Proxy Pool 2 (`dynamic_2`) with `quantity` of **0.2 or less**.
 
 If the supplier price changed since that read, create returns HTTP 409 [`PRICE_MISMATCH`](/en/errors). No order is placed. Read prices again and retry with the new quote and a new `Idempotency-Key`. `POST /sessions` does not accept `include_credentials`; the accepted response is `status=creating` and does not include proxy credentials.
 

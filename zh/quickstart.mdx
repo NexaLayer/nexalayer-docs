@@ -34,7 +34,7 @@ curl -X POST "$BASE_URL/account/request-api-key" \
 }
 ```
 
-新邮箱首次请求会自动获得一次性小额试用金。同一邮箱再次请求只会重发已有 API Key，不会重复赠送，无需 Telegram 或人工审批。
+符合条件的新账号在 https://www.nexalayer.net/ 申请 API Key 后，可能获得最高 $1 的一次性试用额度（视供应情况而定）。试用额度仅可用于动态代理池 2（`dynamic_2`），每个 Session 最多 0.2 GB，同一时间仅允许 1 个活跃 Session，每 24 小时最多 3 个 Session，且两次创建 Session 至少间隔 60 秒。静态代理需充值后使用。重复申请只会重发已有 API Key，不会再次发放试用额度。
 
 ```bash
 export NEXALAYER_API_KEY="ak_xxx"
@@ -51,7 +51,7 @@ curl "$BASE_URL/products?type=dynamic" \
 
 ## 3. 创建 Dynamic Session
 
-创建前请用 `GET https://api.nexalayer.net/v1/public/products` 核对 `product_no`。本示例使用 `dynamic_2`（2026-11-29 时在现网目录中），库存可能变化。
+创建前请用 `GET https://api.nexalayer.net/v1/public/products` 核对 `product_no`。本示例使用 `dynamic_2`（2026-11-29 时在现网目录中），库存可能变化。试用账号必须使用 `dynamic_2`，且 `quantity` 不超过 **0.2**；付费账号可申请更大用量。
 
 ```bash
 PRODUCT_NO="dynamic_2"
@@ -64,13 +64,13 @@ curl -X POST "$BASE_URL/sessions" \
     \"session_type\": \"dynamic\",
     \"product_no\": \"$PRODUCT_NO\",
     \"provisioning_mode\": \"existing\",
-    \"quantity\": 0.25,
+    \"quantity\": 0.2,
     \"protocol\": \"socks5\",
     \"rotation_mode\": \"on_demand\"
   }"
 ```
 
-`provisioning_mode=existing` 会直接使用售后已配置的账号资源，不下单或扣费。自行充值并购买新资源时改为 `purchase`；购买价格和余额使用 IPProxy 当前有效汇率换算为 USD 展示，NexaLayer 不会再次预扣。
+`provisioning_mode=existing` 会直接使用售后已配置的账号资源，不下单或扣费。自行充值并购买新资源时改为 `purchase`；购买价格和余额使用当前有效汇率换算为 USD 展示，NexaLayer 不会再次预扣。
 
 创建接口是异步的。成功受理后通常返回 `status=creating`，下一步轮询详情。
 
