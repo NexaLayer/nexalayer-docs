@@ -139,7 +139,7 @@ A target-site HTTP 429 or 403 is a signal to back off or stop, as appropriate fo
 
 ### Rotation: dynamic vs static sessions
 
-Dynamic sessions support rotation. You can rotate a dynamic session for reasons including `http_403`, `http_429`, `timeout`, or `captcha`. See [Sessions API](/en/api/sessions) for the full list.
+Dynamic sessions support rotation. You can rotate a dynamic session for reasons such as `manual`, `scheduled`, `timeout`, `http_429`, or `http_403` when an exit becomes unhealthy (not to bypass destination limits). See [Sessions API](/en/api/sessions) for the full list.
 
 **Static sessions normally do not rotate.** To replace a static session, renew it, terminate it, or create a new one. Do not write that static sessions rotate based on health recommendations. A health recommendation is a signal for your application code to decide on; NexaLayer does not automatically rotate sessions for you.
 
