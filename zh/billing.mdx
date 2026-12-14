@@ -32,6 +32,12 @@ description: 查询余额、创建充值订单、读取交易记录。
 
 动态会话的上游流量字段可能按账户和产品汇总。请查看响应中的 `traffic.source` 区分计量口径。404 返回 `error.details.suggested_endpoints` 时，请按其中的方法和路径重试。产品目录使用 `GET /v1/products`，免认证目录使用 `GET /v1/public/products`。
 
+### 按会话或任务查看累计用量
+
+会话运行中可请求 `GET /v1/sessions/{session_id}/usage?scope=session`，或调用 MCP 的 `nexalayer_session_usage` 并传入 `session_only: true`。为遥测事件附上调用方的 `task_id`，再用相同的 `task_id` 查询该会话中的任务用量。
+
+`attribution` 区分调用方上报的字节数和费用，以及已确认的会话初始开通扣款。任务费用仅汇总调用方上报的金额。浏览器后台流量可能计入上游按流量计费，即使客户端遥测没有记录。近期上报流量达到异常阈值时，响应会返回 `REPORTED_USAGE_SPIKE`。
+
 ## 查询价格
 
 ```bash

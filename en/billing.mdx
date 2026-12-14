@@ -32,6 +32,12 @@ Use `GET` with the base URL `https://api.nexalayer.net` and the `X-API-Key` head
 
 For dynamic sessions, upstream traffic may be aggregated by account and product. Check `traffic.source` for the scope. When a 404 includes `error.details.suggested_endpoints`, use the method and path in that field. Use `GET /v1/products` for the authenticated catalog or `GET /v1/public/products` for the public catalog.
 
+### Track cumulative session or task usage
+
+While a session is running, use `GET /v1/sessions/{session_id}/usage?scope=session` or call `nexalayer_session_usage` with `session_only: true`. Include your own `task_id` in telemetry events and pass the same ID when reading a task within that session.
+
+The `attribution` field separates client-reported traffic and costs from confirmed initial session provisioning charges. Task costs include only amounts reported by the caller. Background browser traffic may count toward upstream metered usage even when the client does not report it. The response includes `REPORTED_USAGE_SPIKE` when recent reported traffic exceeds the spike threshold.
+
 ## Pricing
 
 ```bash
