@@ -11,14 +11,14 @@ API Key -> 产品列表 -> 创建 Session -> 获取 proxy.full_url -> 上报结�
 
 ## 1. 输入邮箱领取 API Key
 
+请将环境变量 `NEXALAYER_EMAIL` 设为能接收邮件的真实邮箱。使用 `.invalid`、`.test` 等保留后缀会返回 HTTP 400 `INVALID_REQUEST`。以下示例仅申请密钥，申请试用金请使用[官网](https://www.nexalayer.net/)。
+
 ```bash
 BASE_URL="https://api.nexalayer.net/v1"
 
 curl -X POST "$BASE_URL/account/request-api-key" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "dev@example.com"
-  }'
+  -d "{\"email\":\"${NEXALAYER_EMAIL:?Set NEXALAYER_EMAIL}\"}"
 ```
 
 响应不会直接返回 API Key。系统会把 API Key 发送到邮箱：
@@ -27,7 +27,7 @@ curl -X POST "$BASE_URL/account/request-api-key" \
 {
   "data": {
     "status": "email_sent",
-    "balance": 0,
+    "trial": { "granted": false, "amount_usd": 0 },
     "backend_ready": true,
     "message": "If the email address is valid, the API key has been sent."
   }
@@ -40,9 +40,14 @@ curl -X POST "$BASE_URL/account/request-api-key" \
 export NEXALAYER_API_KEY="ak_xxx"
 ```
 
-## 2. 查询产品
+## 2. 检查账号和产品
+
+请等账号就绪（`backend_ready=true`）后再创建会话。购买前查看可用余额 `available_balance`。试用金到期后不能再用于新购。已购资源的有效期不受影响。
 
 ```bash
+curl "$BASE_URL/account/info" \
+  -H "X-API-Key: $NEXALAYER_API_KEY"
+
 curl "$BASE_URL/products?type=dynamic" \
   -H "X-API-Key: $NEXALAYER_API_KEY"
 ```
@@ -72,9 +77,11 @@ curl -X POST "$BASE_URL/sessions" \
 
 `provisioning_mode=existing` 会直接使用售后已配置的账号资源，不下单或扣费。自行充值并购买新资源时改为 `purchase`；购买价格和余额使用当前有效汇率换算为 USD 展示，NexaLayer 不会再次预扣。
 
-创建接口是异步的。成功受理后通常返回 `status=creating`，下一步轮询详情。
+若创建时直接返回 HTTP 402 `INSUFFICIENT_BALANCE`，本次未创建会话，无需轮询。请先检查可用余额，余额充足后使用新的 `Idempotency-Key` 重新购买。
 
-## 4. 轮询到 active
+## 4. 查询开通结果
+
+HTTP 202 表示已受理。使用响应中的 `session_id` 作为 `SID`，仅在 `status=creating` 时限时轮询。超时请先核对原订单，避免重复购买。若 `status=error`，停止轮询并查看 `data.health.last_error_type` 和可能返回的 `data.health.message`。只有 `active` 状态下才可使用代理。
 
 ```bash
 SID="sess_xxx"

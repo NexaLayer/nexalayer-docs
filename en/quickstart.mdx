@@ -13,14 +13,14 @@ For product concepts and what a session is, start with the [Introduction](/en/in
 
 ## 1. Request an API key by email
 
+Set `NEXALAYER_EMAIL` to a mailbox you can access. Special-use suffixes such as `.invalid` and `.test` return HTTP 400 `INVALID_REQUEST`. This API example requests a key only. To apply for trial credit, use the [website](https://www.nexalayer.net/).
+
 ```bash
 BASE_URL="https://api.nexalayer.net/v1"
 
 curl -X POST "$BASE_URL/account/request-api-key" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "dev@example.com"
-  }'
+  -d "{\"email\":\"${NEXALAYER_EMAIL:?Set NEXALAYER_EMAIL}\"}"
 ```
 
 The response does not include the API key. NexaLayer sends it to the mailbox:
@@ -29,7 +29,7 @@ The response does not include the API key. NexaLayer sends it to the mailbox:
 {
   "data": {
     "status": "email_sent",
-    "balance": 0,
+    "trial": { "granted": false, "amount_usd": 0 },
     "backend_ready": true,
     "message": "If the email address is valid, the API key has been sent."
   }
@@ -42,9 +42,14 @@ Eligible new accounts that request an API key on https://www.nexalayer.net/ may 
 export NEXALAYER_API_KEY="ak_xxx"
 ```
 
-## 2. List products
+## 2. Check the account and list products
+
+Wait for `backend_ready=true` before creating a session. Check `available_balance` before a purchase. Expired trial credit cannot fund new purchases. Expiration alone does not cancel resources you already purchased.
 
 ```bash
+curl "$BASE_URL/account/info" \
+  -H "X-API-Key: $NEXALAYER_API_KEY"
+
 curl "$BASE_URL/products?type=dynamic" \
   -H "X-API-Key: $NEXALAYER_API_KEY"
 ```
@@ -74,9 +79,11 @@ curl -X POST "$BASE_URL/sessions" \
 
 `provisioning_mode=existing` attaches a resource already configured by support without placing an order or charging balance. Use `purchase` after recharging when you want to buy a new resource. Prices and balance are displayed in USD using the current effective exchange rate; NexaLayer does not make a second debit.
 
-Session creation is asynchronous. A successful accepted response usually starts with `status=creating`.
+A synchronous HTTP 402 `INSUFFICIENT_BALANCE` ends this attempt before a session is created. Stop and check the balance. Only repeat the purchase with a new `Idempotency-Key` after sufficient funds are available.
 
-## 4. Poll until active
+## 4. Check the result
+
+HTTP 202 acknowledges the request. Use the returned `session_id` as `SID` and poll only while `status=creating`. Limit the wait. If it times out, check the original order before buying again. On `status=error`, stop polling and inspect `data.health.last_error_type` and `data.health.message` when present. Only `active` is ready to use.
 
 ```bash
 SID="sess_xxx"

@@ -14,13 +14,12 @@ curl "https://api.nexalayer.net/v1/account/info" \
 
 ## 邮箱领取 API Key
 
+请将环境变量 `NEXALAYER_EMAIL` 设为能接收邮件的真实邮箱。使用 `.invalid`、`.test` 等保留后缀会返回 HTTP 400 `INVALID_REQUEST`。以下示例仅申请密钥，申请试用金请使用[官网](https://www.nexalayer.net/)。
+
 ```bash
 curl -X POST "https://api.nexalayer.net/v1/account/request-api-key" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "dev@example.com",
-    "referral_code": "optional"
-  }'
+  -d "{\"email\":\"${NEXALAYER_EMAIL:?Set NEXALAYER_EMAIL}\"}"
 ```
 
 响应不会直接返回 API Key。系统会将 API Key 发送到邮箱：
@@ -30,7 +29,7 @@ curl -X POST "https://api.nexalayer.net/v1/account/request-api-key" \
   "success": true,
   "data": {
     "status": "email_sent",
-    "balance": 0,
+    "trial": { "granted": false, "amount_usd": 0 },
     "backend_ready": true,
     "message": "If the email address is valid, the API key has been sent."
   }
@@ -41,10 +40,7 @@ curl -X POST "https://api.nexalayer.net/v1/account/request-api-key" \
 
 ## backend_ready
 
-`backend_ready` 是资源可用性的真实门槛：
-
-- `true`：账号已经完成后端同步，可以继续查询产品、余额并创建 Session
-- `false`：不要继续创建 Session，应该提示用户或重试账号同步
+若 `backend_ready=false`，请等待账号同步完成后再创建会话。账号就绪后仍需有足够余额才能购买。首次申请请查看 `trial.granted` 和 `trial.amount_usd`。重发邮件时可能没有 `trial` 字段，可通过 `GET /v1/account/info` 查看账号状态和可用余额。 试用金到期后不能再用于新购。已购资源的有效期不受影响。
 
 ## 幂等请求
 

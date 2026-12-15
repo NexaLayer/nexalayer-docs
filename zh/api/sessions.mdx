@@ -15,13 +15,13 @@ curl -X POST "https://api.nexalayer.net/v1/sessions" \
   -d '{
     "session_type": "dynamic",
     "product_no": "dynamic_2",
-    "quantity": 0.25,
+    "quantity": 0.2,
     "protocol": "socks5",
     "rotation_mode": "on_demand"
   }'
 ```
 
-Dynamic Session 的 `quantity` 表示 GB，可以使用小数；Static Session 的 `quantity` 表示 IP 数量，必须是整数。价格按账号和产品实时计算，请以 `/products` 使用当前有效汇率换算后的 USD 价格为准。下方 `quantity: 0.25` 示例面向付费账号；试用账号必须使用动态代理池 2（`dynamic_2`），且 `quantity` 不超过 **0.2**。
+Dynamic Session 的 `quantity` 表示 GB，可以使用小数；Static Session 的 `quantity` 表示 IP 数量，必须是整数。价格按账号和产品实时计算，请以 `/products` 使用当前有效汇率换算后的 USD 价格为准。试用账号必须使用动态代理池 2（`dynamic_2`），并显式指定不超过 **0.2** 的 `quantity`。试用金到期后不能再用于新购。已购资源的有效期不受影响。
 
 静态 Session 可包含：
 
@@ -38,7 +38,17 @@ Dynamic Session 的 `quantity` 表示 GB，可以使用小数；Static Session �
 }
 ```
 
-静态购买模式下，请先携带 API Key 调用 `GET /v1/products/regions`，按目标产品在 `static_locations` 中对应的 `country_code` 和可选 `city_code` 传参。省略 `duration` 将默认采用该产品的目录租期；如果显式传入，必须与产品声明的 `duration` 和 `duration_unit` 一致。受理成功返回 HTTP 202，请轮询 `GET /v1/sessions/{session_id}` 获取开通结果；如遇超时，先核对已有订单再决定是否重试。
+静态购买模式下，请先携带 API Key 调用 `GET /v1/products/regions`，按目标产品在 `static_locations` 中对应的 `country_code` 和可选 `city_code` 传参。省略 `duration` 将默认采用该产品的目录租期；如果显式传入，必须与产品声明的 `duration` 和 `duration_unit` 一致。
+
+## 处理创建结果
+
+| 结果 | 操作 |
+| --- | --- |
+| HTTP 402 `INSUFFICIENT_BALANCE` | 本次未创建会话，跳过轮询。余额充足后可用新的 `Idempotency-Key` 重新购买。 |
+| HTTP 429 `TRIAL_NOT_ELIGIBLE` | 查看 `error.message`，核对试用有效期、产品和用量限制。不要自动重试相同请求。 |
+| HTTP 202，`creating` | 已受理。仅在 `status=creating` 时轮询 `GET /v1/sessions/{session_id}`，超时先核对原订单。 |
+| `active` | 停止轮询，代理已可用。 |
+| `error` | 即便 GET 成功也应停止轮询。查看 `data.health.last_error_type` 和可能返回的 `data.health.message`，重新购买前请先核对原订单。 |
 
 ## 查询 Session
 
@@ -50,6 +60,12 @@ curl "https://api.nexalayer.net/v1/sessions/$SID?include_credentials=true" \
 `include_credentials` 是查询参数，默认 `false`。`active` 状态下总会返回 `host`、`port` 和 `protocol`。只有 `include_credentials=true` 时才会返回 `proxy.username`、`proxy.password` 和 `proxy.full_url`。该参数不从 JSON body 读取。`POST /sessions` 不接受此参数，受理响应为 `status=creating`，不含代理凭据。
 
 若读取价格后供应商价格已变化，创建会返回 HTTP 409 `PRICE_MISMATCH`，不会下单。请重新读取价格后再试。错误码说明见 [Error codes](/en/errors)。
+
+## 查询会话用量
+
+`GET /v1/sessions/{session_id}/usage`
+
+请使用创建响应或同一账号下 `GET /v1/sessions` 返回的非空 `session_id`。列表为空时跳过用量查询。收到 `SESSION_NOT_FOUND` 后先刷新列表，核对账号和 ID，再决定是否重试。
 
 ## 轮换 Dynamic Session
 

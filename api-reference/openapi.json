@@ -133,8 +133,11 @@
           }
         },
         "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "200": {
-            "description": "API Key email accepted.",
+            "description": "API Key email accepted. Wait for backend_ready=true before creating sessions. Check trial.granted for initial signup. A resend may omit trial.",
             "content": {
               "application/json": {
                 "schema": {
@@ -352,6 +355,17 @@
       }
     },
     "/sessions": {
+      "get": {
+        "summary": "List sessions belonging to this account.",
+        "responses": {
+          "200": {
+            "description": "Use a session_id from data.items for a usage lookup. If the list is empty, skip the lookup."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
       "post": {
         "summary": "Create a dynamic or static proxy session asynchronously.",
         "parameters": [
@@ -371,7 +385,7 @@
         },
         "responses": {
           "202": {
-            "description": "Session creation accepted. Poll GET /sessions/{session_id}. POST /sessions does not accept include_credentials; this response has no proxy credentials because the session is still being created.",
+            "description": "Session creation accepted. Poll GET /sessions/{session_id} only while status=creating. Stop on error and inspect data.health.last_error_type. POST /sessions does not accept include_credentials or return proxy credentials.",
             "content": {
               "application/json": {
                 "schema": {
@@ -563,6 +577,42 @@
         }
       }
     },
+    "/sessions/{session_id}/usage": {
+      "get": {
+        "summary": "Read usage for one session or task.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "description": "Set to session for session-only usage.",
+            "schema": { "type": "string", "enum": ["session"] }
+          },
+          {
+            "in": "query",
+            "name": "task_id",
+            "description": "Task identifier previously included in session telemetry.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session usage with traffic source and usage attribution."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/sessions/{session_id}/health": {
       "get": {
         "summary": "Get session health metrics and rotation recommendation.",
@@ -685,8 +735,11 @@
         "in": "path",
         "name": "session_id",
         "required": true,
+        "description": "Use a nonempty session_id from this account's creation response or GET /sessions.",
         "schema": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
         }
       },
       "IdempotencyKey": {
@@ -741,7 +794,7 @@
         }
       },
       "InsufficientBalance": {
-        "description": "HTTP 402. INSUFFICIENT_BALANCE means the account balance cannot cover the charge. BUDGET_EXCEEDED means a key or daily spend cap would be exceeded, or the key is already paused by the owner. Exceeding a cap never pauses the key automatically. After the owner tops up or updates the budget, retry with a new Idempotency-Key. See https://docs.nexalayer.net/en/errors.",
+        "description": "HTTP 402 during creation returns no session to poll. INSUFFICIENT_BALANCE means the account balance cannot cover the charge. BUDGET_EXCEEDED means a key or daily spend cap would be exceeded, or the key is already paused by the owner. Exceeding a cap never pauses the key automatically. After the owner tops up or updates the budget, retry with a new Idempotency-Key. See https://docs.nexalayer.net/en/errors.",
         "content": {
           "application/json": {
             "schema": {
@@ -1258,6 +1311,15 @@
                   },
                   "consecutive_failures": {
                     "type": "integer"
+                  },
+                  "last_error_type": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Read this code if status=error, even when GET returned HTTP 200."
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Optional guidance for the error."
                   }
                 }
               }

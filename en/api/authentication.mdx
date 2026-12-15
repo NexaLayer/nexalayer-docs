@@ -14,13 +14,12 @@ curl "https://api.nexalayer.net/v1/account/info" \
 
 ## Request an API key by email
 
+Set `NEXALAYER_EMAIL` to a mailbox you can access. Special-use suffixes such as `.invalid` and `.test` return HTTP 400 `INVALID_REQUEST`. This API example requests a key only. To apply for trial credit, use the [website](https://www.nexalayer.net/).
+
 ```bash
 curl -X POST "https://api.nexalayer.net/v1/account/request-api-key" \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "dev@example.com",
-    "referral_code": "optional"
-  }'
+  -d "{\"email\":\"${NEXALAYER_EMAIL:?Set NEXALAYER_EMAIL}\"}"
 ```
 
 The response does not include the API key. NexaLayer sends it to the mailbox:
@@ -30,7 +29,7 @@ The response does not include the API key. NexaLayer sends it to the mailbox:
   "success": true,
   "data": {
     "status": "email_sent",
-    "balance": 0,
+    "trial": { "granted": false, "amount_usd": 0 },
     "backend_ready": true,
     "message": "If the email address is valid, the API key has been sent."
   }
@@ -41,10 +40,7 @@ Eligible new accounts that request an API key on https://www.nexalayer.net/ may 
 
 ## backend_ready
 
-`backend_ready` is the real provisioning gate:
-
-- `true`: the account is synced and can list products, read balance, and create sessions
-- `false`: do not create sessions; surface or retry the backend sync problem
+If `backend_ready=false`, wait for account sync before creating a session. A ready account still needs sufficient balance for a purchase. Check `trial.granted` and `trial.amount_usd` on initial signup. A resend can omit `trial`. Check `GET /v1/account/info` for account status and available balance. Expired trial credit cannot fund new purchases. Expiration alone does not cancel resources you already purchased.
 
 ## Idempotency
 

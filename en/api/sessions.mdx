@@ -15,13 +15,13 @@ curl -X POST "https://api.nexalayer.net/v1/sessions" \
   -d '{
     "session_type": "dynamic",
     "product_no": "dynamic_2",
-    "quantity": 0.25,
+    "quantity": 0.2,
     "protocol": "socks5",
     "rotation_mode": "on_demand"
   }'
 ```
 
-For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase. Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products`. Examples use `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change. The `quantity: 0.25` example below is for paid accounts. Trial accounts must use Dynamic Proxy Pool 2 (`dynamic_2`) with `quantity` of **0.2 or less**.
+For dynamic sessions, `quantity` means GB and can be fractional. For static sessions, `quantity` means IP count and must be an integer. Always read the current price from `/public/products` or `/products` immediately before purchase. Confirm `product_no` against `GET https://api.nexalayer.net/v1/public/products`. Examples use `dynamic_2`, which was in the live catalog on 2026-11-29; inventory can change. Trial accounts must use Dynamic Proxy Pool 2 (`dynamic_2`) with an explicit `quantity` of **0.2 or less**. Expired trial credit cannot fund new purchases. Expiration alone does not cancel resources you already purchased.
 
 If the supplier price changed since that read, create returns HTTP 409 [`PRICE_MISMATCH`](/en/errors). No order is placed. Read prices again and retry with the new quote and a new `Idempotency-Key`. `POST /sessions` does not accept `include_credentials`; the accepted response is `status=creating` and does not include proxy credentials.
 
@@ -40,7 +40,17 @@ A static session may include:
 }
 ```
 
-For static sessions in purchase mode, call `GET /v1/products/regions` with your API key and pass the selected product's `country_code` and optional `city_code` from `static_locations`. Omit `duration` to use the product's catalog term; if provided, `duration` must match the product's advertised `duration` and `duration_unit`. An accepted session returns HTTP 202 — poll `GET /v1/sessions/{session_id}` for its provisioning outcome and check the existing order before placing another after a timeout.
+For static sessions in purchase mode, call `GET /v1/products/regions` with your API key and pass the selected product's `country_code` and optional `city_code` from `static_locations`. Omit `duration` to use the product's catalog term; if provided, `duration` must match the product's advertised `duration` and `duration_unit`.
+
+## Handle the creation result
+
+| Result | Action |
+| --- | --- |
+| HTTP 402 `INSUFFICIENT_BALANCE` | The request failed before session creation. Skip polling. Once the balance covers the purchase, use a new `Idempotency-Key`. |
+| HTTP 429 `TRIAL_NOT_ELIGIBLE` | Read `error.message` and check trial expiry, product and usage limits. Do not retry the same request automatically. |
+| HTTP 202, `creating` | Poll `GET /v1/sessions/{session_id}` only while `status=creating`. Set a timeout and check the original order before retrying. |
+| `active` | Stop polling. The proxy is ready. |
+| `error` | Stop polling even if the GET succeeded. Read `data.health.last_error_type` and any `data.health.message`. Check the order before making a new purchase. |
 
 ## Get a session
 
@@ -50,6 +60,12 @@ curl "https://api.nexalayer.net/v1/sessions/$SID?include_credentials=true" \
 ```
 
 `include_credentials` is a query parameter and defaults to `false`. When the session is `active`, `host`, `port`, and `protocol` are returned either way. `proxy.username`, `proxy.password`, and `proxy.full_url` are omitted unless `include_credentials=true`. The JSON body is not used for this flag. Request credentials only in the process that will connect, and do not log them.
+
+## Read session usage
+
+`GET /v1/sessions/{session_id}/usage`
+
+Use a nonempty `session_id` from the create response or `GET /v1/sessions` under the same account. If the list is empty, skip the usage request. On `SESSION_NOT_FOUND`, refresh the list and check the account and ID before trying again.
 
 ## Rotate a dynamic session
 

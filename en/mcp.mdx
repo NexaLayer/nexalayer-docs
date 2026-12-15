@@ -100,7 +100,7 @@ The catalog separates read-only inspection from paid or policy-changing writes. 
 | `nexalayer_rotate_session` | Rotate an active dynamic session when health recommends it. Credentials omitted unless `include_credentials=true`. | May affect paid usage |
 | `nexalayer_terminate_session` | Terminate a session and release its underlying resource. Early termination does not imply a refund. | No new charge |
 | `nexalayer_session_health` | Read `health_score`, `risk_level`, `success_rate`, and rotation recommendation (`ok`, `consider_rotate`, `rotate_now`, `pause`). | Read-only (no charge) |
-| `nexalayer_session_usage` | Read traffic and request usage for a session. | Read-only (no charge) |
+| `nexalayer_session_usage` | Use a nonempty `session_id` from this account. If there are no sessions, skip this call. | Read-only (no charge) |
 
 ### Budgets, balance & billing audit
 
@@ -126,10 +126,11 @@ The catalog separates read-only inspection from paid or policy-changing writes. 
 1. Call `nexalayer_list_products` to read the live `product_no` and current USD price.
 2. Call `nexalayer_get_budget` (and `nexalayer_get_balance`) to verify remaining spend headroom.
 3. Ask the human owner to approve any paid session creation or budget change.
-4. Call `nexalayer_create_session` with a unique `Idempotency-Key`.
+4. Call `nexalayer_create_session` with a unique `Idempotency-Key`. For a trial purchase, explicitly set `product_no=dynamic_2` and `quantity=0.2` or less. Expired trial credit cannot fund new purchases. Previously purchased resources keep their original terms.
    - On HTTP **409 `PRICE_MISMATCH`**: no order was placed; re-read products and retry once with a new quote.
-   - On HTTP **402 `BUDGET_EXCEEDED`** or **`INSUFFICIENT_BALANCE`**: stop and ask the owner; do not auto-retry. After the owner tops up or raises the cap, retry with a **new** `Idempotency-Key` (the old key replays the stored 402 for 24 hours).
-5. Poll `nexalayer_get_session` until `status` is `active`, then read credentials with `include_credentials=true` only in the process that connects the browser.
+   - A synchronous HTTP **402** ends the attempt before session creation. Skip polling. For `INSUFFICIENT_BALANCE`, check the balance. For `BUDGET_EXCEEDED`, check the spending limits and pause state. After the owner resolves the issue, use a **new** `Idempotency-Key`.
+   - On HTTP **429 `TRIAL_NOT_ELIGIBLE`**, check the returned reason and trial limits. Do not retry automatically.
+5. HTTP 202 means the request was accepted. Poll `nexalayer_get_session` only while `status=creating`. Set a timeout. On `status=error`, stop and read `data.health.last_error_type` and any `data.health.message`. Check the order before buying again. Once `active`, read credentials with `include_credentials=true` only in the process that connects the browser.
 6. Monitor `nexalayer_session_health`, rotate dynamic sessions only when recommended, and call `nexalayer_terminate_session` in cleanup.
 
 See [Error codes](/en/errors) and [Set a proxy spending cap for a browser agent](/en/browser-agent-spend-cap) for the complete end-to-end walkthrough.

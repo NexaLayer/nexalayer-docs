@@ -28,13 +28,14 @@ X-API-Key: ak_your_key
 | `GET` | `/products` | List dynamic and static products |
 | `POST` | `/products/recommend` | Recommend products for a target need |
 | `POST` | `/sessions` | Create a dynamic or static Session |
+| `GET` | `/sessions` | List sessions for the authenticated account |
 | `GET` | `/sessions/{session_id}` | Read Session status, proxy config, health, and usage |
 | `DELETE` | `/sessions/{session_id}` | Terminate a Session |
 | `POST` | `/sessions/{session_id}/rotate` | Rotate a dynamic Session |
 | `POST` | `/sessions/{session_id}/renew` | Renew a static Session |
 | `POST` | `/sessions/{session_id}/report-event` | Report automation telemetry |
 | `GET` | `/sessions/{session_id}/health` | Read health score and recommendation |
-| `GET` | `/sessions/{session_id}/usage` | Read usage for a Session |
+| `GET` | `/sessions/{session_id}/usage` | Read usage with a nonempty ID from this account. Skip the request when the list is empty. |
 | `GET` | `/billing/balance` | Read account balance |
 | `GET` | `/billing/pricing` | Read pricing currency and source; use `/products` for live prices |
 | `POST` | `/billing/recharge` | Create a recharge order |
@@ -84,6 +85,8 @@ X-API-Key: ak_your_key
 ```
 
 Confirm `product_no` against the live catalog. The `quantity: 0.25` field above is a paid-account example. Trial accounts must use Dynamic Proxy Pool 2 (`dynamic_2`) with `quantity` of **0.2 or less**.
+
+If creation returns HTTP 402, check the error code and skip polling. After HTTP 202, poll only while `status=creating`. On `status=error`, stop and read `data.health.last_error_type`. See [creation outcomes](/en/api/sessions) for recovery steps.
 
 ## BillingResponse
 
