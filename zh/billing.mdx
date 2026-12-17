@@ -3,18 +3,18 @@ title: 计费与余额
 description: 查询余额、创建充值订单、读取交易记录。
 ---
 
-后端 CNY 余额仍是唯一资金事实源。NexaLayer 使用当前有效 USD/CNY 汇率，将余额、产品价格和交易流水换算为 USD 展示，不维护第二套可消费余额。
+后端 CNY 余额仍是唯一资金事实源。价格、余额和交易金额均以美元显示，余额按当前有效汇率折算。不维护第二套可消费余额。
 
 公开价格以线上接口 `GET https://api.nexalayer.net/v1/public/products` 为准。参考上线价（2026-11-29 观测）：动态代理 **\$0.23/GB**（`dynamic_2`）；共享静态 **\$1.06**、**\$2.72/月**；独享静态 **\$1.43–\$5.88/月**。库存与价格可能变化，请以实时接口为准。换算后的 USD 金额会随汇率变化，购买前请读取 `/public/products` 获取当前报价。
 
-所有对外 USD 余额、单价和扣费金额统一保留两位小数。汇率保留四位；充值订单返回的准确 USDT 支付金额用于识别转账，不得自行四舍五入。
+所有对外 USD 余额、单价和扣费金额统一保留两位小数。汇率保留四位。USDT (TRC20) 充值订单返回的准确 USDT 支付金额用于识别转账，不得自行四舍五入；该约束不适用于银行卡充值。
 
 当前计费规则：
 
 | 项目 | 价格 |
 | --- | --- |
 | 试用 | 符合条件的新账号可能获得最高 $1 的试用额度（视供应情况而定）。下单前请先查看余额。试用仅限动态代理池 2（`dynamic_2`），每个 Session 最多 0.2 GB，同一时间仅允许 1 个活跃 Session，每 24 小时最多 3 个 Session，且两次创建 Session 至少间隔 60 秒。静态代理需充值后使用。 |
-| 最低充值 | \$10，USDT TRC20 自助充值 |
+| 最低充值 | \$10（最低且默认）；Waffo 卡支付或独立 USDT (TRC20)；均计入同一余额 |
 | Dynamic Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Static Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Session 管理 | 暂时免费 |
@@ -52,7 +52,13 @@ curl "https://api.nexalayer.net/v1/billing/balance" \
   -H "X-API-Key: $NEXALAYER_API_KEY"
 ```
 
-## 创建充值订单
+## 充值（账户持有人）
+
+由账户持有人通过 Waffo 卡支付或独立 USDT (TRC20) 转账充值，最低 \$10，Agent 在预算内使用。两种渠道均计入同一余额。银行卡支付使用 Waffo Pancake checkout；商户（Merchant of Record）以结账页显示的法律主体为准（显示为 Waffo.com Limited 时即为其）。该商户处理支付咨询与退货。可用支付方式以结账页为准。
+
+账户持有人在 NexaLayer 账户界面通过 Waffo 完成银行卡充值。下文 **USDT (TRC20)** 自助路径仅描述 API 下单方式；公开 API 不提供单独的银行卡支付 REST 端点。
+
+## 创建充值订单（USDT TRC20 API）
 
 ```bash
 curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
@@ -62,7 +68,14 @@ curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
   -d '{ "amount_usd": 10, "currency": "USDT" }'
 ```
 
-低于 \$10 的充值请求会被拒绝。响应包含二维码所需的准确 `amount_usdt`、`wallet_address`、`network` 和订单汇率。
+低于 \$10 的充值请求会被拒绝。响应包含二维码所需的准确 `amount_usdt`、`wallet_address`、`network` 和订单汇率。可轮询 `GET /v1/billing/recharge/{order_id}/status`；链上确认后余额自动入账。
+
+## 退款
+
+退款规则见 [退款政策](https://www.nexalayer.net/refund)。
+
+- **银行卡（Waffo）。** 已批准的银行卡退款通过 Waffo 处理。退款手续费为 US\$0.50。
+- **USDT (TRC20)。** 转账由您独立汇至 NexaLayer 订单上的地址。区块链转账无法撤销。请在 14 天内提交订单 ID 与交易哈希以供人工审核。网络手续费通常不可退。不适用 Waffo 退款手续费。
 
 ## 查询交易记录
 

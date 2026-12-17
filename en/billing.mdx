@@ -3,18 +3,18 @@ title: Billing
 description: Read balance, create recharge orders, and list transactions.
 ---
 
-The backend CNY balance remains the single source of truth. NexaLayer displays balance, prices, and transactions in USD by converting them with the current effective USD/CNY rate. NexaLayer does not maintain a second spendable wallet.
+The backend CNY balance remains the single source of truth. Prices, balances and transactions are shown in USD. Balances reflect the current effective exchange rate. NexaLayer does not maintain a second spendable wallet.
 
 Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference launch figures (observed 2026-11-29): dynamic **\$0.23/GB** (`dynamic_2`); shared static **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month**. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
 
-All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places, while the exact USDT payment amount returned by a recharge order must not be rounded because it identifies the transfer.
+All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places. For USDT (TRC20) recharge orders, the exact USDT payment amount returned by the API must not be rounded because it identifies the transfer; this constraint does not apply to card top-ups.
 
 Current billing policy:
 
 | Item | Price |
 | --- | --- |
 | Trial | Eligible new accounts may receive up to $1 in trial credit, subject to availability. Check your balance before ordering. Trial use is limited to Dynamic Proxy Pool 2 (`dynamic_2`), up to 0.2 GB per session, one active session at a time, up to three sessions per 24 hours, and at least 60 seconds between session starts. Static proxies require a top-up. |
-| Minimum top-up | USD 10, paid with USDT TRC20 |
+| Minimum top-up | USD 10 (minimum and default); Card via Waffo or separate USDT (TRC20). Both fund the same credit balance. |
 | Dynamic Session resources | Live USD conversion from `/products` |
 | Static Session resources | Live USD conversion from `/products` |
 | Session management | Free for now |
@@ -52,7 +52,15 @@ curl "https://api.nexalayer.net/v1/billing/balance" \
   -H "X-API-Key: $NEXALAYER_API_KEY"
 ```
 
-## Recharge
+## Top-up (human funding)
+
+A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (TRC20) transfer (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
+
+Both methods fund the same credits balance. Card payments use Waffo Pancake checkout. The merchant of record is the legal seller named at checkout (Waffo.com Limited where shown). That seller handles payment inquiries and returns. Available methods are shown at checkout. Card top-ups are recorded at their original USD amount. Displayed USD balances may change with the effective exchange rate. The billing descriptor shown on your statement is the one presented at checkout. Taxes, where applicable, are calculated at checkout.
+
+Account holders complete card top-up through Waffo checkout in the NexaLayer account UI. The section below documents the **USDT (TRC20)** self-service path via API only; NexaLayer does not expose a separate card-payment REST endpoint in the public API.
+
+## Recharge (USDT TRC20 via API)
 
 ```bash
 curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
@@ -62,7 +70,14 @@ curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
   -d '{ "amount_usd": 10, "currency": "USDT" }'
 ```
 
-Recharge requests below USD 10 are rejected. The response contains the exact `amount_usdt`, `wallet_address`, `network`, `status`, and order exchange rate needed to render the TRC20 payment QR code. Poll `GET /billing/recharge/{order_id}/status`; the account balance is credited automatically after the transfer reaches the required on-chain confirmation state.
+Recharge requests below USD 10 are rejected. The response contains the exact `amount_usdt`, `wallet_address`, `network`, `status`, and order exchange rate needed to render the TRC20 payment QR code. Poll `GET /v1/billing/recharge/{order_id}/status`; the account balance is credited automatically after the transfer reaches the required on-chain confirmation state.
+
+## Refunds
+
+Refunds are handled under our [Refund Policy](https://www.nexalayer.net/refund).
+
+- **Card via Waffo.** Approved card refunds are processed through Waffo. The refund fee is US$0.50.
+- **USDT (TRC20).** Transfers are made independently to the address on your NexaLayer order. Blockchain transfers cannot be reversed. Submit the order ID and transaction hash for manual review within 14 days. Network fees are normally non-refundable. The Waffo refund fee does not apply.
 
 ## Transactions
 
