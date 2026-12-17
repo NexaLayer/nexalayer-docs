@@ -9,7 +9,7 @@ NexaLayer's **default** funding model is route-A: a human funds the account, the
 
 | | Route-A (default) | x402 (optional) |
 | --- | --- | --- |
-| Who funds | Owner tops up (e.g. USDT TRC20 order + confirm) | Compatible wallet settles a `402` challenge |
+| Who funds | Owner tops up (card via Waffo or USDT TRC20 order + confirm) | Compatible wallet settles a `402` challenge |
 | When to use | Signup, trial, MCP, day-to-day agent spend | Teams that explicitly want pay-per-call or prepaid credit via HTTP 402 |
 | Fallback | N/A — this is the supported path today | If wallet, facilitator, or settlement fails, fall back to route-A top-up and continue under budgets |
 | Status | Live production model | Evaluation / capped pilot only until criteria below are met |

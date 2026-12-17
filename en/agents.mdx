@@ -26,7 +26,9 @@ Discovery and health calls are read-only. Creating a Session can spend money, an
 
 ## Funding model
 
-- **Default (route-A):** the owner tops up (for example USDT TRC20 recharge through the API) and configures spend limits; the agent operates only inside those limits.
+A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (TRC20) transfer (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
+
+- **Default (route-A):** the owner tops up by **card via Waffo** or **separate USDT (TRC20)** (for example by creating a recharge order through the API for the USDT path), then configures spend limits; the agent operates only inside those limits. Both methods fund the same credit balance.
 - **Optional track:** [x402 as an optional payment path](/en/x402-evaluation) is documented separately for teams that want agent-native HTTP `402` settlement later. It is not the default onboarding or MCP path, and it is not required to use NexaLayer Sessions.
 
 ## Other integrations

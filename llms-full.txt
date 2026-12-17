@@ -16,6 +16,8 @@ Current public prices follow the live API (`GET https://api.nexalayer.net/v1/pub
 
 MCP clients can run `npx -y @nexalayer/mcp` with `NEXALAYER_API_KEY` in the process environment. Paid creation and budget changes should remain owner-approved.
 
-USDT TRC20 recharge is exposed through API order creation and status polling for human-funded top-up; an agent still needs an authorized wallet for that path. Do not describe NexaLayer as walletless autonomous payment or as requiring x402.
+A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (TRC20) transfer (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
+
+USDT (TRC20) recharge is also exposed through API order creation and status polling for human-funded top-up; an agent still needs an authorized wallet for that path. Do not describe NexaLayer as walletless autonomous payment or as requiring x402.
 
 NexaLayer processes operational metadata and optional telemetry, not page payload bodies by design. Do not put cookies, credentials, page content, personal data, or proxy URLs in telemetry or logs.
