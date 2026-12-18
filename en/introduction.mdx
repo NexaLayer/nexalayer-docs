@@ -3,7 +3,7 @@ title: Introduction
 description: NexaLayer is a session-based proxy layer for AI agents and browser automation.
 ---
 
-Use it when a Playwright, Puppeteer, or Browser Use agent needs a managed exit: create a session, attach `proxy` credentials (SOCKS5; static sessions are SOCKS5 only), report 403 / 429 / timeout / block events, read a health signal, and rotate or switch pools when the API recommends it. Sticky static ISP sessions are for keeping login state. Hard per-key and daily spend caps are the guardrail for unattended agents.
+Use it when a Playwright, Puppeteer, or Browser Use agent needs a managed exit: create a session, attach `proxy` credentials (SOCKS5; static sessions are SOCKS5 only), report 403 / 429 / timeout / block events, read a health signal, and rotate or switch pools when the API recommends it. Dedicated static residential (consumer ISP ASN) sessions with 100 Mbps baseline bandwidth (expandable on request) are for keeping login state. Hard per-key and daily spend caps are the guardrail for unattended agents.
 
 **Start here:** [Ready-to-run examples](https://github.com/NexaLayer/nexalayer-examples) · [Quickstart](/en/quickstart) · [MCP server](/en/mcp) (`npx -y @nexalayer/mcp`)
 
@@ -16,7 +16,7 @@ Use it when a Playwright, Puppeteer, or Browser Use agent needs a managed exit: 
 - Session health score, risk level, and rotation recommendation
 - Recommended routing on 403 / 429 (for example, move a run onto a different pool when health says `consider_rotate` or `rotate_now`)
 - The API returns a health recommendation (`ok`, `consider_rotate`, `rotate_now`, `pause`); your code decides whether to rotate, create a new session, or switch pools based on that signal and your upstream inventory or pricing rules.
-- Sticky / static ISP sessions for login state
+- Dedicated static residential (consumer ISP ASN) sessions for login state (100 Mbps baseline bandwidth, expandable on request)
 - Ready-to-use docs for Playwright, Puppeteer, and Browser Use, plus official MCP (`npx -y @nexalayer/mcp`)
 - Per-key and daily spend limits for paid session usage
 - Balance, recharge, and transaction endpoints
