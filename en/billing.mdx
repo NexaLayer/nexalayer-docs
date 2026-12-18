@@ -5,7 +5,7 @@ description: Read balance, create recharge orders, and list transactions.
 
 The backend CNY balance remains the single source of truth. Prices, balances and transactions are shown in USD. Balances reflect the current effective exchange rate. NexaLayer does not maintain a second spendable wallet.
 
-Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference launch figures (observed 2026-11-29): dynamic **\$0.23/GB** (`dynamic_2`); shared static **\$1.06** and **\$2.72/month**; exclusive static **\$1.43–\$5.88/month** (dedicated residential consumer ISP ASN, 100 Mbps baseline bandwidth, expandable on request). The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
+Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference figures (observed 2026-12-18): dynamic **\$0.37/GB** (`dynamic_2`); exclusive static **\$2.62–\$7.03/month** (dedicated residential consumer ISP ASN, 100 Mbps baseline bandwidth, expandable on request); shared static varies by stock on the live API. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
 
 All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places. For USDT (TRC20) recharge orders, the exact USDT payment amount returned by the API must not be rounded because it identifies the transfer; this constraint does not apply to card top-ups.
 
