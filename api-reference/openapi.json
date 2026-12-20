@@ -538,7 +538,9 @@
                 "properties": {
                   "duration": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "description": "Number of 30-day terms added to the prior expiry.",
+                    "example": 1
                   }
                 }
               }
@@ -643,7 +645,7 @@
     },
     "/billing/recharge": {
       "post": {
-        "summary": "Create a recharge order.",
+        "summary": "Start a card checkout for the account UI.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -654,36 +656,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "anyOf": [
-                  {
-                    "required": [
-                      "amount"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "amount_usd"
-                    ]
-                  }
-                ],
-                "properties": {
-                  "amount": {
-                    "type": "number",
-                    "minimum": 10
-                  },
-                  "amount_usd": {
-                    "type": "number",
-                    "minimum": 10
-                  },
-                  "currency": {
-                    "type": "string",
-                    "enum": [
-                      "USDT"
-                    ],
-                    "default": "USDT"
-                  }
-                }
+                "$ref": "#/components/schemas/TopUpRequest"
               }
             }
           }
@@ -717,6 +690,102 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/billing/recharge/usdt": {
+      "post": {
+        "summary": "Create a USDT (TRC20) invoice.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recharge order created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RechargeResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/billing/recharge/usdc": {
+      "post": {
+        "summary": "Create a native USDC (Base) invoice.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recharge order created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RechargeResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/billing/recharge/{order_id}/status": {
+      "get": {
+        "summary": "Read a card or crypto order status.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order status. For USDC, detected is not yet confirmed."
           }
         }
       }
@@ -1035,10 +1104,7 @@
                 "type": "number"
               },
               "amount_usdt": {
-                "type": "number"
-              },
-              "amount_cny": {
-                "type": "number"
+                "type": "string"
               },
               "exchange_rate": {
                 "type": "number"
@@ -1055,6 +1121,17 @@
                 "format": "uri"
               },
               "status": {
+                "type": "string"
+              },
+              "amount_usdc": {
+                "type": "string",
+                "description": "Exact native USDC amount on Base. Do not round."
+              },
+              "expire_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payment_currency": {
                 "type": "string"
               }
             }
@@ -1361,8 +1438,39 @@
             "type": "object"
           }
         }
+      },
+      "TopUpRequest": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "amount"
+            ]
+          },
+          {
+            "required": [
+              "amount_usd"
+            ]
+          }
+        ],
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 10
+          },
+          "amount_usd": {
+            "type": "number",
+            "minimum": 10
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ],
+            "default": "USD"
+          }
+        }
       }
     }
   }
 }
-

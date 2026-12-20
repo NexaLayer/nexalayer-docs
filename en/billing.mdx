@@ -7,14 +7,14 @@ The backend CNY balance remains the single source of truth. Prices, balances and
 
 Current public prices follow the live API (`GET https://api.nexalayer.net/v1/public/products`). Reference figures (observed 2026-12-18): dynamic **\$0.37/GB** (`dynamic_2`); exclusive static **\$2.62–\$7.03/month** (dedicated residential consumer ISP ASN, 100 Mbps baseline bandwidth, expandable on request); shared static varies by stock on the live API. The live API is authoritative and inventory can change. Read `/public/products` immediately before purchase because the converted USD amount can change with the exchange rate.
 
-All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places. For USDT (TRC20) recharge orders, the exact USDT payment amount returned by the API must not be rounded because it identifies the transfer; this constraint does not apply to card top-ups.
+All public USD balances, prices, and charge amounts are rounded to two decimal places. Exchange rates retain four decimal places. For USDT (TRC20) and USDC (Base) recharge orders, the exact token amount returned by the API must not be rounded because it identifies the transfer; this constraint does not apply to card top-ups.
 
 Current billing policy:
 
 | Item | Price |
 | --- | --- |
 | Trial | Eligible new accounts may receive up to $1 in trial credit, subject to availability. Check your balance before ordering. Trial use is limited to Dynamic Proxy Pool 2 (`dynamic_2`), up to 0.2 GB per session, one active session at a time, up to three sessions per 24 hours, and at least 60 seconds between session starts. Static proxies require a top-up. |
-| Minimum top-up | USD 10 (minimum and default); Card via Waffo or separate USDT (TRC20). Both fund the same credit balance. |
+| Minimum top-up | USD 10 (minimum and default); Card via Waffo, USDT (TRC20) or USDC (Base). All three fund the same credit balance. |
 | Dynamic Session resources | Live USD conversion from `/products` |
 | Static Session resources | Live USD conversion from `/products` |
 | Session management | Free for now |
@@ -26,9 +26,9 @@ Trial credit, paid top-ups, active session terms, and manual renewals are separa
 | Item | What expires or changes | Effect on active sessions | Next action |
 | --- | --- | --- | --- |
 | Trial credit (eligible new accounts) | Unused promotional grant expires at `trial_expires_at` (current grants are limited to `dynamic_2`, up to 0.2 GB per session; static proxies require a top-up). | Does not cancel or shorten already-purchased sessions, and does not reduce paid cash balance. | Check `GET /v1/billing/balance` before placing a new order. |
-| Paid top-up balance (Card via Waffo or USDT TRC20) | Funds your prepaid credit balance; does not expire when trial credit ends. | Topping up **does not** automatically renew any static session (no auto-renewal). | After balance is credited, explicitly create or renew sessions. |
+| Paid top-up balance (Card via Waffo, USDT TRC20 or USDC on Base) | Funds your prepaid credit balance; does not expire when trial credit ends. | Topping up **does not** automatically renew any static session (no auto-renewal). | After balance is credited, explicitly create or renew sessions. |
 | Active session term (`expires_at` / traffic quota) | Each paid session runs until its own `expires_at` (static) or traffic allocation (dynamic). | Independent of trial credit expiry. | Check `GET /v1/sessions/{session_id}` for `status` and `expires_at`. |
-| Static session renewal | Extends an eligible static session by `duration` months when requested. | Active-period renewal keeps the same upstream order when available; see [Renew a static session](/en/api/sessions#renew-a-static-session). | Renew before `expires_at` with `POST /v1/sessions/{session_id}/renew`. |
+| Static session renewal | Extends an eligible static session by `duration × 30` days when requested. | Active-period renewal keeps the same upstream order when available; see [Renew a static session](/en/api/sessions#renew-a-static-session). | Renew before `expires_at` with `POST /v1/sessions/{session_id}/renew`. |
 
 ## Check usage and balance
 
@@ -65,9 +65,9 @@ curl "https://api.nexalayer.net/v1/billing/balance" \
 
 ## Top-up (human funding)
 
-A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (TRC20) transfer (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
+A person funds prepaid NexaLayer credits by card via Waffo, USDT (TRC20) or USDC (Base) (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
 
-Both methods fund the same credits balance. Card payments use Waffo Pancake checkout. The merchant of record is the legal seller named at checkout (Waffo.com Limited where shown). That seller handles payment inquiries and returns. Available methods are shown at checkout. Card top-ups are recorded at their original USD amount. Displayed USD balances may change with the effective exchange rate. The billing descriptor shown on your statement is the one presented at checkout. Taxes, where applicable, are calculated at checkout.
+All methods fund the same credits balance. Card payments use Waffo Pancake checkout. The merchant of record is the legal seller named at checkout (Waffo.com Limited where shown). That seller handles payment inquiries and returns. Available methods are shown at checkout. Card top-ups are recorded at their original USD amount. Displayed USD balances may change with the effective exchange rate. The billing descriptor shown on your statement is the one presented at checkout. Taxes, where applicable, are calculated at checkout.
 
 Account holders complete card top-up through Waffo checkout in the NexaLayer account UI. The section below documents the **USDT (TRC20)** self-service invoice endpoint (`POST /v1/billing/recharge/usdt`); `POST /v1/billing/recharge` initiates Waffo card checkout for the account UI.
 
@@ -78,10 +78,26 @@ curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $NEXALAYER_API_KEY" \
   -H "Idempotency-Key: recharge-001" \
-  -d '{ "amount_usd": 10, "currency": "USDT" }'
+  -d '{ "amount_usd": 10 }'
 ```
 
 Recharge requests below USD 10 are rejected. The response contains the exact `amount_usdt`, `wallet_address`, `network`, `status`, and order exchange rate needed to render the TRC20 payment QR code. Poll `GET /v1/billing/recharge/{order_id}/status`; the account balance is credited automatically after the transfer reaches the required on-chain confirmation state.
+
+## Recharge with native USDC on Base
+
+```bash
+curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdc" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $NEXALAYER_API_KEY" \
+  -H "Idempotency-Key: usdc-001" \
+  -d '{ "amount_usd": 10 }'
+```
+
+Request at least USD 10. Omit `currency` or use `USD`. The endpoint selects the payment asset. Use a fresh idempotency key for each new order.
+
+Send the exact `amount_usdc` once to `wallet_address` before `expire_at`. Use native USDC on Base only. Do not send USDbC or use another network. The assigned amount can differ from the requested USD amount.
+
+Save `order_id` and check `GET /v1/billing/recharge/{order_id}/status`. A `detected` transfer is awaiting confirmation. Do not resend. Check your balance after `confirmed`. For `manual_review` or an uncertain transfer, contact support with the order ID and transaction hash.
 
 ## Refunds
 

@@ -30,4 +30,4 @@ NexaLayer is a session-based proxy layer for AI agents and browser automation.
 
 ## Funding
 
-A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (TRC20) transfer (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.
+A person funds prepaid NexaLayer credits by card via Waffo, USDT (TRC20) or USDC (Base) (USD 10 minimum and default). Card checkout identifies the legal seller. Agents spend within owner-defined budgets. Only a verified payment credits the account. If checkout is closed, check the original order before retrying.

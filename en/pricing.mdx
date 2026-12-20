@@ -12,7 +12,7 @@ Current public prices follow the live API (`GET https://api.nexalayer.net/v1/pub
 | Shared static Session | Varies by stock; confirm on the live API |
 | Exclusive static Session (Dedicated residential, consumer ISP ASN, 100 Mbps baseline, expandable) | Reference **\$2.62–\$7.03/month**; confirm on the live API |
 | Session management, telemetry, and health | No separate platform fee currently |
-| Minimum top-up | USD 10 (minimum and default); card via Waffo or USDT (TRC20) |
+| Minimum top-up | USD 10 (minimum and default); card via Waffo, USDT (TRC20) or USDC (Base) |
 
 `GET /public/products` exposes current prices without authentication and caches them for no more than 60 seconds. NexaLayer returns the numeric `price`, `currency: "USD"`, and `unit` for every product before a purchase. Prices can vary by exchange rate, product, location, and stock; an agent must read and present the exact current quote before owner approval. The accepted Session response also includes `estimated_charge_usd`. A purchase whose quote no longer matches the supplier price fails with HTTP 409 [`PRICE_MISMATCH`](/en/errors) and does not place an order.
 

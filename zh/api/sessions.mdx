@@ -95,7 +95,7 @@ curl -X POST "https://api.nexalayer.net/v1/sessions/$SID/renew" \
   -d '{ "duration": 1 }'
 ```
 
-`duration` 为正整数，单位为**月**（例如 `1` 表示续费 1 个月租期）。续费接口不接受 `include_credentials`；续费成功且会话为 `active` 时，响应会包含代理凭据。
+`duration` 为正整数，每期 **30 天**。NexaLayer 从原到期时间起顺延 `duration × 30` 天。例如 `1` 表示续费 30 天。续费接口不接受 `include_credentials`；续费成功且会话为 `active` 时，响应会包含代理凭据。
 
 ### 续费静态代理时可以保留原 IP 和端口吗？
 
@@ -105,21 +105,21 @@ curl -X POST "https://api.nexalayer.net/v1/sessions/$SID/renew" \
 - 仅适用于带关联上游订单的已购静态会话（`provisioning_mode=purchase`）。
 - 使用 `provisioning_mode=existing` 挂载的外部已有资源无法通过本接口续费。
 - 动态会话不使用静态续费接口。
-- 处于 `terminated`、`creating` 或 `error` 状态的会话无法续费（返回 `SESSION_EXPIRED`），如需继续使用请新建会话（会分配新出口）。
+- 处于 `terminated`、`creating` 或 `error` 状态的会话无法续费（返回 `SESSION_EXPIRED`），请等待创建中的会话完成。对失败订单，先核对扣款并处理异常，再决定是否新购。新会话可能分配不同出口。
 
 **续费前检查：**
 1. 调用 `GET /v1/sessions/{session_id}` 查看 `status` 和 `expires_at`，建议在会话仍为 `active` 时提前续费。
 2. 调用 `GET /v1/billing/balance` 确认余额足够覆盖本次续费。
-3. 使用新的 `Idempotency-Key` 和按月计数的 `duration` 调用 `POST /v1/sessions/{session_id}/renew`。
+3. 使用新的 `Idempotency-Key` 和以 30 天为一期的 `duration` 调用 `POST /v1/sessions/{session_id}/renew`。
 
 **活跃期续费与过期后续费的区别：**
 - **活跃期续费（`status=active`，推荐）：** 在到期前对原上游订单延期。
-- **过期后续费（`status=expired`）：** 接口可能允许发起尝试，但受理请求不等于上游一定续期成功；一旦超出上游回收宽限期，原 IP 可能已被释放，续费可能失败且不保证保留原 IP/端口。
+- **过期后续费（`status=expired`）：** 接口可能允许发起尝试，但受理请求不等于上游一定续期成功；请核实返回的到期时间仍在未来。一旦超出上游回收宽限期，原 IP 可能已被释放，续费可能失败且不保证保留原 IP/端口。
 
 **续费后核对与异常处理：**
 - 续费返回 `200` 后，核对响应中的 `status`、`expires_at` 与 `proxy.host` / `proxy.port`，并用自有或授权测试页实测连通性。上游节点发生故障时不承诺永久固定或零中断。
 - 遇到 `402 INSUFFICIENT_BALANCE` 时，先充值并更换**新的** `Idempotency-Key` 重试。
-- 遇到超时或不确定的 `5xx` 时，先查 `GET /v1/sessions/{session_id}`（看 `expires_at` 是否已顺延）和 `GET /v1/billing/transactions`，确认未扣款或未续期后再重试，避免重复下单。
+- 遇到超时或不确定的 `5xx` 时，先查 `GET /v1/sessions/{session_id}`（看 `expires_at` 是否已顺延）和 `GET /v1/billing/transactions`，确认既未扣款也未续期后再重试，避免重复下单。
 
 ## 终止 Session
 

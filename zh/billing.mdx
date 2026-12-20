@@ -7,14 +7,14 @@ description: 查询余额、创建充值订单、读取交易记录。
 
 公开价格以线上接口 `GET https://api.nexalayer.net/v1/public/products` 为准。参考价（2026-12-18 观测）：动态代理 **\$0.37/GB**（`dynamic_2`）；独享静态 **\$2.62–\$7.03/月**（消费级家宽 ISP 独享住宅代理，默认 100 Mbps 带宽，支持按需付费扩容）；共享静态随库存以实时接口为准。库存与价格可能变化，换算后的 USD 金额会随汇率变化，购买前请读取 `/public/products` 获取当前报价。
 
-所有对外 USD 余额、单价和扣费金额统一保留两位小数。汇率保留四位。USDT (TRC20) 充值订单返回的准确 USDT 支付金额用于识别转账，不得自行四舍五入；该约束不适用于银行卡充值。
+所有对外 USD 余额、单价和扣费金额统一保留两位小数。汇率保留四位。USDT (TRC20) 和 USDC (Base) 订单返回的准确代币金额用于识别转账，不得自行四舍五入；该约束不适用于银行卡充值。
 
 当前计费规则：
 
 | 项目 | 价格 |
 | --- | --- |
 | 试用 | 符合条件的新账号可能获得最高 $1 的试用额度（视供应情况而定）。下单前请先查看余额。试用仅限动态代理池 2（`dynamic_2`），每个 Session 最多 0.2 GB，同一时间仅允许 1 个活跃 Session，每 24 小时最多 3 个 Session，且两次创建 Session 至少间隔 60 秒。静态代理需充值后使用。 |
-| 最低充值 | \$10（最低且默认）；Waffo 卡支付或独立 USDT (TRC20)；均计入同一余额 |
+| 最低充值 | \$10（最低且默认）；Waffo 卡支付、USDT (TRC20) 或 USDC (Base)；均计入同一余额 |
 | Dynamic Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Static Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Session 管理 | 暂时免费 |
@@ -26,9 +26,9 @@ description: 查询余额、创建充值订单、读取交易记录。
 | 项目 | 到期或变更范围 | 对已开通会话的影响 | 建议操作 |
 | --- | --- | --- | --- |
 | 试用赠金（合资格新账号） | 仅未使用的赠金在 `trial_expires_at` 失效（当前试用仅限 `dynamic_2`，每次 ≤0.2 GB；静态代理需充值）。 | 不会取消或缩短已购会话，也不会扣除自充现金余额。 | 下单前调用 `GET /v1/billing/balance` 核对可用余额。 |
-| 预付费充值余额（Waffo 卡或 USDT TRC20） | 计入同一预付费余额，不随试用赠金到期而失效。 | 充值**不会**自动触发任何静态会话续期（无自动续费）。 | 到账后按需手动创建或续费会话。 |
+| 预付费充值余额（Waffo 卡、USDT TRC20 或 Base 网络 USDC） | 计入同一预付费余额，不随试用赠金到期而失效。 | 充值**不会**自动触发任何静态会话续期（无自动续费）。 | 到账后按需手动创建或续费会话。 |
 | 已开通会话期限（`expires_at` / 流量配额） | 每个已购会话按自身 `expires_at`（静态）或流量配额（动态）独立运行。 | 与试用赠金到期时间互不绑定。 | 调用 `GET /v1/sessions/{session_id}` 查看 `status` 与 `expires_at`。 |
-| 静态会话续费 | 按传入的 `duration`（月）手动顺延符合条件的静态会话。 | 到期前续费沿用原上游订单，详见 [续费 Static Session](/zh/api/sessions)。 | 在 `expires_at` 前调用 `POST /v1/sessions/{session_id}/renew`。 |
+| 静态会话续费 | 按 `duration × 30` 天手动顺延符合条件的静态会话。 | 到期前续费沿用原上游订单，详见 [续费 Static Session](/zh/api/sessions#续费-static-session)。 | 在 `expires_at` 前调用 `POST /v1/sessions/{session_id}/renew`。 |
 
 ## 查看用量和余额
 
@@ -65,7 +65,7 @@ curl "https://api.nexalayer.net/v1/billing/balance" \
 
 ## 充值（账户持有人）
 
-由账户持有人通过 Waffo 卡支付或独立 USDT (TRC20) 转账充值，最低 \$10，Agent 在预算内使用。两种渠道均计入同一余额。银行卡支付使用 Waffo Pancake checkout；商户（Merchant of Record）以结账页显示的法律主体为准（显示为 Waffo.com Limited 时即为其）。该商户处理支付咨询与退货。可用支付方式以结账页为准。
+由账户持有人通过 Waffo 卡支付、USDT (TRC20) 或 USDC (Base) 转账充值，最低 \$10，Agent 在预算内使用。三种渠道均计入同一余额。银行卡支付使用 Waffo Pancake checkout；商户（Merchant of Record）以结账页显示的法律主体为准（显示为 Waffo.com Limited 时即为其）。该商户处理支付咨询与退货。可用支付方式以结账页为准。
 
 账户持有人在 NexaLayer 账户界面通过 Waffo 完成银行卡充值。下文 **USDT (TRC20)** 自助接口使用 `POST /v1/billing/recharge/usdt`；`POST /v1/billing/recharge` 用于账户界面的 Waffo 卡收银台下单。
 
@@ -76,10 +76,26 @@ curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $NEXALAYER_API_KEY" \
   -H "Idempotency-Key: recharge-001" \
-  -d '{ "amount_usd": 10, "currency": "USDT" }'
+  -d '{ "amount_usd": 10 }'
 ```
 
 低于 \$10 的充值请求会被拒绝。响应包含二维码所需的准确 `amount_usdt`、`wallet_address`、`network` 和订单汇率。可轮询 `GET /v1/billing/recharge/{order_id}/status`；链上确认后余额自动入账。
+
+## 使用 Base 网络原生 USDC 充值
+
+```bash
+curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdc" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $NEXALAYER_API_KEY" \
+  -H "Idempotency-Key: usdc-001" \
+  -d '{ "amount_usd": 10 }'
+```
+
+最低申请金额为 10 美元。请求中的 `currency` 可省略或填 `USD`，支付币种由接口路径决定。新订单请使用新的幂等键。
+
+请在 `expire_at` 前仅通过 Base 网络向 `wallet_address` 转入一次准确的 `amount_usdc`。仅支持原生 USDC，请勿发送 USDbC 或使用其他网络。实际应付金额可能与申请的美元金额不同。
+
+保存 `order_id`，通过 `GET /v1/billing/recharge/{order_id}/status` 查询。`detected` 表示已检测到转账，等待确认，请勿重复付款。`confirmed` 后核对余额。若显示 `manual_review` 或无法确认结果，请提供订单号和交易哈希联系客服。
 
 ## 退款
 

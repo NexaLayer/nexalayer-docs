@@ -38,7 +38,10 @@ X-API-Key: ak_your_key
 | `GET` | `/sessions/{session_id}/usage` | Read usage with a nonempty ID from this account. Skip the request when the list is empty. |
 | `GET` | `/billing/balance` | Read account balance |
 | `GET` | `/billing/pricing` | Read pricing currency and source; use `/products` for live prices |
-| `POST` | `/billing/recharge` | Create a recharge order |
+| `POST` | `/billing/recharge` | Start card checkout |
+| `POST` | `/billing/recharge/usdt` | Create a USDT (TRC20) invoice |
+| `POST` | `/billing/recharge/usdc` | Create a native USDC (Base) invoice |
+| `GET` | `/billing/recharge/{order_id}/status` | Check an order |
 | `GET` | `/billing/transactions` | List transactions |
 | `GET` | `/stats/overview` | Read account-level stats |
 
