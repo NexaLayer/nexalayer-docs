@@ -19,6 +19,17 @@ description: 查询余额、创建充值订单、读取交易记录。
 | Static Session 资源 | 以 `/products` 实时 USD 换算价格为准 |
 | Session 管理 | 暂时免费 |
 
+## 试用额度到期后什么会失效？
+
+试用赠金、自充余额、已开通会话期限与手动续费彼此独立：
+
+| 项目 | 到期或变更范围 | 对已开通会话的影响 | 建议操作 |
+| --- | --- | --- | --- |
+| 试用赠金（合资格新账号） | 仅未使用的赠金在 `trial_expires_at` 失效（当前试用仅限 `dynamic_2`，每次 ≤0.2 GB；静态代理需充值）。 | 不会取消或缩短已购会话，也不会扣除自充现金余额。 | 下单前调用 `GET /v1/billing/balance` 核对可用余额。 |
+| 预付费充值余额（Waffo 卡或 USDT TRC20） | 计入同一预付费余额，不随试用赠金到期而失效。 | 充值**不会**自动触发任何静态会话续期（无自动续费）。 | 到账后按需手动创建或续费会话。 |
+| 已开通会话期限（`expires_at` / 流量配额） | 每个已购会话按自身 `expires_at`（静态）或流量配额（动态）独立运行。 | 与试用赠金到期时间互不绑定。 | 调用 `GET /v1/sessions/{session_id}` 查看 `status` 与 `expires_at`。 |
+| 静态会话续费 | 按传入的 `duration`（月）手动顺延符合条件的静态会话。 | 到期前续费沿用原上游订单，详见 [续费 Static Session](/zh/api/sessions)。 | 在 `expires_at` 前调用 `POST /v1/sessions/{session_id}/renew`。 |
+
 ## 查看用量和余额
 
 以下接口都使用 `GET`，以 `https://api.nexalayer.net` 为基础地址，并通过 `X-API-Key` 认证。
@@ -56,12 +67,12 @@ curl "https://api.nexalayer.net/v1/billing/balance" \
 
 由账户持有人通过 Waffo 卡支付或独立 USDT (TRC20) 转账充值，最低 \$10，Agent 在预算内使用。两种渠道均计入同一余额。银行卡支付使用 Waffo Pancake checkout；商户（Merchant of Record）以结账页显示的法律主体为准（显示为 Waffo.com Limited 时即为其）。该商户处理支付咨询与退货。可用支付方式以结账页为准。
 
-账户持有人在 NexaLayer 账户界面通过 Waffo 完成银行卡充值。下文 **USDT (TRC20)** 自助路径仅描述 API 下单方式；公开 API 不提供单独的银行卡支付 REST 端点。
+账户持有人在 NexaLayer 账户界面通过 Waffo 完成银行卡充值。下文 **USDT (TRC20)** 自助接口使用 `POST /v1/billing/recharge/usdt`；`POST /v1/billing/recharge` 用于账户界面的 Waffo 卡收银台下单。
 
 ## 创建充值订单（USDT TRC20 API）
 
 ```bash
-curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
+curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $NEXALAYER_API_KEY" \
   -H "Idempotency-Key: recharge-001" \

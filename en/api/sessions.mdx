@@ -92,10 +92,34 @@ curl -X POST "https://api.nexalayer.net/v1/sessions/$SID/renew" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $NEXALAYER_API_KEY" \
   -H "Idempotency-Key: renew-static-001" \
-  -d '{ "duration": 30 }'
+  -d '{ "duration": 1 }'
 ```
 
-Renew does not accept `include_credentials`. When the renewed session is active, the response includes proxy credentials.
+`duration` is a positive integer in **months** (for example, `1` extends the session by one monthly term). Renew does not accept `include_credentials`. When the renewed session is active, the response includes proxy credentials.
+
+### Can I keep the same IP and port when renewing a static proxy?
+
+Renewing a paid static session before `expires_at` extends the same upstream static order, so under normal upstream conditions the session keeps its existing IP, port, and proxy credentials. Renewal is manual (topping up your balance does not auto-renew a session; see [What expires when my trial ends?](/en/billing#what-expires-when-my-trial-ends)).
+
+**Scope and exceptions:**
+- Applies to paid static sessions (`provisioning_mode=purchase`) with a linked backend order.
+- Sessions created with `provisioning_mode=existing` are managed outside NexaLayer and cannot be renewed through this endpoint.
+- Dynamic sessions do not use static renewal.
+- Sessions in `terminated`, `creating`, or `error` status cannot be renewed (`SESSION_EXPIRED`); create a new session instead, which allocates a new exit.
+
+**Before renewing:**
+1. Call `GET /v1/sessions/{session_id}` to confirm `status` and `expires_at`. Renew while the session is still `active`.
+2. Call `GET /v1/billing/balance` to verify your balance covers the renewal quote.
+3. Call `POST /v1/sessions/{session_id}/renew` with a unique `Idempotency-Key` and `duration` in months.
+
+**Active vs. expired sessions:**
+- **Active (`status=active`, recommended):** Extending before expiry keeps the request on the existing upstream order.
+- **Expired (`status=expired`):** The endpoint may still accept a renewal request, but accepting the request does not guarantee upstream renewal. Once an expired IP is released past the supplier's grace window, renewal can fail and the original IP/port cannot be guaranteed.
+
+**After renewing and handling errors:**
+- Inspect `status`, `expires_at`, and `proxy.host` / `proxy.port` in the response, then verify live connectivity using your own or an authorized test endpoint. NexaLayer does not guarantee permanent IP retention or zero interruption if an upstream node fails.
+- On `402 INSUFFICIENT_BALANCE`, add funds first and retry with a **new** `Idempotency-Key`.
+- On a timeout or uncertain `5xx`, check `GET /v1/sessions/{session_id}` (for an updated `expires_at`) and `GET /v1/billing/transactions` before retrying or creating a new session so you do not place a duplicate order.
 
 ## Terminate a session
 

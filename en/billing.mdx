@@ -19,6 +19,17 @@ Current billing policy:
 | Static Session resources | Live USD conversion from `/products` |
 | Session management | Free for now |
 
+## What expires when my trial ends?
+
+Trial credit, paid top-ups, active session terms, and manual renewals are separate lifecycles:
+
+| Item | What expires or changes | Effect on active sessions | Next action |
+| --- | --- | --- | --- |
+| Trial credit (eligible new accounts) | Unused promotional grant expires at `trial_expires_at` (current grants are limited to `dynamic_2`, up to 0.2 GB per session; static proxies require a top-up). | Does not cancel or shorten already-purchased sessions, and does not reduce paid cash balance. | Check `GET /v1/billing/balance` before placing a new order. |
+| Paid top-up balance (Card via Waffo or USDT TRC20) | Funds your prepaid credit balance; does not expire when trial credit ends. | Topping up **does not** automatically renew any static session (no auto-renewal). | After balance is credited, explicitly create or renew sessions. |
+| Active session term (`expires_at` / traffic quota) | Each paid session runs until its own `expires_at` (static) or traffic allocation (dynamic). | Independent of trial credit expiry. | Check `GET /v1/sessions/{session_id}` for `status` and `expires_at`. |
+| Static session renewal | Extends an eligible static session by `duration` months when requested. | Active-period renewal keeps the same upstream order when available; see [Renew a static session](/en/api/sessions#renew-a-static-session). | Renew before `expires_at` with `POST /v1/sessions/{session_id}/renew`. |
+
 ## Check usage and balance
 
 Use `GET` with the base URL `https://api.nexalayer.net` and the `X-API-Key` header.
@@ -58,12 +69,12 @@ A person funds prepaid NexaLayer credits by card via Waffo or by separate USDT (
 
 Both methods fund the same credits balance. Card payments use Waffo Pancake checkout. The merchant of record is the legal seller named at checkout (Waffo.com Limited where shown). That seller handles payment inquiries and returns. Available methods are shown at checkout. Card top-ups are recorded at their original USD amount. Displayed USD balances may change with the effective exchange rate. The billing descriptor shown on your statement is the one presented at checkout. Taxes, where applicable, are calculated at checkout.
 
-Account holders complete card top-up through Waffo checkout in the NexaLayer account UI. The section below documents the **USDT (TRC20)** self-service path via API only; NexaLayer does not expose a separate card-payment REST endpoint in the public API.
+Account holders complete card top-up through Waffo checkout in the NexaLayer account UI. The section below documents the **USDT (TRC20)** self-service invoice endpoint (`POST /v1/billing/recharge/usdt`); `POST /v1/billing/recharge` initiates Waffo card checkout for the account UI.
 
 ## Recharge (USDT TRC20 via API)
 
 ```bash
-curl -X POST "https://api.nexalayer.net/v1/billing/recharge" \
+curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $NEXALAYER_API_KEY" \
   -H "Idempotency-Key: recharge-001" \
