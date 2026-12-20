@@ -97,6 +97,8 @@ curl -X POST "https://api.nexalayer.net/v1/billing/recharge/usdc" \
 
 保存 `order_id`，通过 `GET /v1/billing/recharge/{order_id}/status` 查询。`detected` 表示已检测到转账，等待确认，请勿重复付款。`confirmed` 后核对余额。若显示 `manual_review` 或无法确认结果，请提供订单号和交易哈希联系客服。
 
+若 Base 扫描延迟导致建单返回 HTTP 503，请等待服务恢复，不要向旧地址转账或复用旧订单。已有订单返回 `scan_pending=true` 时，请稍后再查，勿重复付款。
+
 ## 退款
 
 退款规则见 [退款政策](https://www.nexalayer.net/refund)。

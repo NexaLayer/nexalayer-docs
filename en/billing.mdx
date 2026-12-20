@@ -99,6 +99,8 @@ Send the exact `amount_usdc` once to `wallet_address` before `expire_at`. Use na
 
 Save `order_id` and check `GET /v1/billing/recharge/{order_id}/status`. A `detected` transfer is awaiting confirmation. Do not resend. Check your balance after `confirmed`. For `manual_review` or an uncertain transfer, contact support with the order ID and transaction hash.
 
+If checkout returns HTTP 503 because Base scanning is delayed, wait for service recovery. Do not send to an old address or reuse an old invoice. If `scan_pending` is true on an existing order, check again later without sending a second payment.
+
 ## Refunds
 
 Refunds are handled under our [Refund Policy](https://www.nexalayer.net/refund).
