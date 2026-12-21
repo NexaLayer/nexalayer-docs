@@ -119,6 +119,30 @@
     {
       "source": "/zh/playwright-demo",
       "destination": "/en/playwright"
+    },
+    {
+      "source": "/accounts",
+      "destination": "/en/api/authentication"
+    },
+    {
+      "source": "/architecture",
+      "destination": "/en/concepts/session-layer"
+    },
+    {
+      "source": "/sessions/static",
+      "destination": "/en/api/sessions#create-a-session"
+    },
+    {
+      "source": "/sessions/terminate",
+      "destination": "/en/api/sessions#terminate-a-session"
+    },
+    {
+      "source": "/stats",
+      "destination": "/en/billing#check-usage-and-balance"
+    },
+    {
+      "source": "/telemetry/health",
+      "destination": "/en/api/telemetry-health"
     }
   ]
 }

@@ -1,9 +1,21 @@
 ---
-title: Products
-description: List dynamic and static products and choose the product_no for a session.
+title: Proxy Products API for Pricing, Stock and Regions
+sidebarTitle: Products
+description: Check live proxy prices, compare dynamic traffic with static IP terms and select a product number and region before creating a NexaLayer session.
 ---
 
-Products define which resource should back a session. Use `product_no` when creating a session.
+## Which product should I choose?
+
+Use your [API key](/en/api/authentication) with the authenticated catalog to choose the `product_no` for a [proxy session](/en/api/sessions#create-a-session). Read the unit alongside the price.
+
+| Task | Product | How to read the quote |
+| --- | --- | --- |
+| Run a short test with a traffic allowance | Dynamic | Quantity is traffic in GB. A quantity of `0.2` buys 0.2 GB. |
+| Keep a fixed endpoint for a scheduled workflow | Static | Quantity is a whole number of IPs. Compare sharing mode and term before comparing prices. |
+
+For a static purchase, read `GET /v1/products/regions` with your key. Choose the product's `country_code` and optional `city_code` from `static_locations`. Check stock again before placing the order. Omit `duration` to use the catalog term.
+
+## Check live pricing before purchase
 
 For evaluation before signup, read the public starting-price view without an API key:
 
@@ -50,7 +62,4 @@ Common fields:
 
 ## Choosing a product
 
-- choose `dynamic` for high-volume tasks and rotation-friendly jobs
-- choose `static` for account login, long-lived identity, and fixed-region automation
-- when unsure, start with a low-volume dynamic session and use telemetry plus health data to evaluate the fit
-
+If your chosen product is unavailable, check the region and inventory again. A different product can change the price, sharing mode or term. Confirm the replacement before purchasing. To extend an existing static endpoint, review [renewal conditions](/en/api/sessions#renew-a-static-session) before buying a new IP.

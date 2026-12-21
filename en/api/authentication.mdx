@@ -1,16 +1,26 @@
 ---
-title: Authentication
-description: NexaLayer recommends direct X-API-Key authentication for agents and scripts.
+title: API Key Authentication for Proxy Sessions
+sidebarTitle: Authentication
+description: Verify your NexaLayer X-API-Key with a read-only account check and distinguish an invalid key from a pending account or a billing limit.
 ---
 
-NexaLayer supports API key authentication. Agents, scripts, and automation jobs should send `X-API-Key` on each request.
+## How do I check my API key without buying a session?
+
+Load your NexaLayer API key into the `NEXALAYER_API_KEY` environment variable on your server. Send it in the `X-API-Key` header to read your account. This request does not create a proxy session. Keep your key out of browser code, URLs, and logs.
 
 ```bash
 curl "https://api.nexalayer.net/v1/account/info" \
-  -H "X-API-Key: ak_your_key"
+  -H "X-API-Key: ${NEXALAYER_API_KEY:?Set NEXALAYER_API_KEY}"
 ```
 
 `GET /account/info` identifies the credential only through `api_key_prefix` (for example, `nx_abcd…wxyz`); it never returns the plaintext API key.
+
+| Result | What to do next |
+| --- | --- |
+| HTTP 401 with `AUTH_INVALID_KEY` | Check that your process loaded the current key and sent the header. A proxy username and password cannot authenticate an API request. |
+| HTTP 200 with `backend_ready=false` | Wait for account setup. Requesting another key will not speed up provisioning. |
+| HTTP 200 with `backend_ready=true` | Check the [product price and availability](/en/api/products) and your balance before [creating a session](/en/api/sessions). |
+| A purchase returns HTTP 402 | Check the [error code](/en/errors). Insufficient funds and a budget cap require different actions. |
 
 ## Request an API key by email
 

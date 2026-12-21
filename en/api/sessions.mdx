@@ -1,9 +1,17 @@
 ---
-title: Session API
-description: Create, read, rotate, renew, and terminate NexaLayer sessions.
+title: Proxy Session API for Dynamic and Static Proxies
+sidebarTitle: Session API
+description: Create a proxy session, check its status, retrieve credentials, rotate a dynamic exit, renew a static IP or terminate a session.
 ---
 
-The Session API is the core NexaLayer surface. Send `Idempotency-Key` on write operations.
+Before you purchase, [verify your API key](/en/api/authentication) and [check the product price, stock and region](/en/api/products). Send an `Idempotency-Key` on writes. The creation example below can spend funds.
+
+| What you need | Action |
+| --- | --- |
+| A new proxy | [Create a session](#create-a-session) once. Save its ID and [check the result](#handle-the-creation-result) before using it. |
+| Credentials for an active session | [Read the existing session](#get-a-session) with credentials enabled. Do not place another order. |
+| More time on a static IP | [Check renewal eligibility](#renew-a-static-session) before the term ends. Adding funds alone does not renew it. |
+| Release a resource | [Terminate the session](#terminate-a-session) after checking the ID and refund terms. |
 
 ## Create a session
 
