@@ -98,6 +98,84 @@ To fix it:
 1. Unset `ALL_PROXY` and `all_proxy` in the environment passed to Playwright / Chromium (keep them scoped to CLI tools that actually expect `socks5h://`).
 2. Do not rely on global proxy environment variables for authenticated SOCKS5 sessions. Instead, bridge your active NexaLayer `socks5` session through a local unauthenticated relay on `127.0.0.1` and pass that local URL explicitly via `proxy: { server: local }`.
 
+## How do I configure Playwright MCP to use a local proxy relay?
+
+Playwright MCP (`@playwright/mcp`) can read browser settings from a JSON file passed with `--config`. Point `browser.launchOptions.proxy.server` in that file at a local unauthenticated relay on `127.0.0.1`. The relay authenticates to the NexaLayer SOCKS5 session, so the session username and password never go into the Playwright MCP config or its command line.
+
+Do not give Playwright MCP the session directly. If a `socks5://` proxy carries a username or password, Playwright fails with `Browser does not support socks5 proxy authentication`. This happens whether the credentials are written into `--proxy-server` or set as `username` and `password` under `browser.launchOptions.proxy`.
+
+1. Create a NexaLayer session and read its credentials as shown in [How do I set a Playwright proxy or SOCKS5 proxy with a NexaLayer session?](#how-do-i-set-a-playwright-proxy-or-socks5-proxy-with-a-nexalayer-session). Keep the credentials in process memory and do not log them.
+
+2. Start the local relay from that section on a fixed port. The Playwright MCP config file is static, so the relay must listen on the same port every time it starts. With `proxy-chain`:
+
+   ```js
+   import { anonymizeProxy } from "proxy-chain";
+
+   // upstream = socks5://<username>:<password>@<host>:<port>, built in memory. Do not log it.
+   const local = await anonymizeProxy({ url: upstream, port: 18080 });
+   // local is "http://127.0.0.1:18080"
+   ```
+
+   Port `18080` is an example. Keep this relay process running while the MCP client uses the browser.
+
+3. Save a Playwright MCP config file, for example `/absolute/path/playwright-mcp.json`:
+
+   ```json
+   {
+     "browser": {
+       "launchOptions": {
+         "proxy": {
+           "server": "http://127.0.0.1:18080"
+         }
+       }
+     }
+   }
+   ```
+
+4. In your MCP client, start Playwright MCP with `--config` and the absolute path of that file. For clients that use the `mcpServers` format, such as Claude Desktop or Cursor:
+
+   ```json
+   {
+     "mcpServers": {
+       "playwright": {
+         "command": "npx",
+         "args": ["-y", "@playwright/mcp@latest", "--config", "/absolute/path/playwright-mcp.json"]
+       }
+     }
+   }
+   ```
+
+   For Claude Code: `claude mcp add playwright -- npx -y @playwright/mcp@latest --config /absolute/path/playwright-mcp.json`. Use an absolute path, because the client chooses the working directory. If you also use the NexaLayer MCP server, keep its existing entry (`npx -y @nexalayer/mcp`) next to this one.
+
+5. Restart the MCP client so it starts Playwright MCP with the new arguments. Do not also pass `--proxy-server`: a proxy set on the command line replaces the proxy in the config file. Then check the exit as described in the next section.
+
+The option and field names above were checked against the `@playwright/mcp` 0.0.88 package and `proxy-chain` 3.0.4. Confirm them for the version you install.
+
+## How can I verify the browser is using the expected proxy exit?
+
+Compare three observations of the same IP check service, for example `https://httpbin.org/ip`:
+
+| Observation | How to get it | What it tells you |
+| - | - | - |
+| Direct exit | Request the check service from the same machine without any proxy. | The address the machine uses without NexaLayer. |
+| Expected proxy exit | Request the check service through the local relay, for example `curl -x http://127.0.0.1:18080 https://httpbin.org/ip`. | The exit of this NexaLayer session, as reached through the relay. |
+| MCP browser exit | Ask the agent to open the same check service in the Playwright MCP browser and report the address. | The exit the MCP browser actually used. |
+
+The setup is confirmed only when the MCP browser exit matches the expected proxy exit and differs from the direct exit. If the expected proxy exit is the same as the direct exit, the relay or the session is not carrying the traffic, and the browser result cannot confirm anything. A successful start, or a config file that parses, does not show which exit the browser used. These checks show the exit for page requests at that moment only. If the session uses a dynamic exit that changes between requests, take the proxied observations close together and repeat them before deciding.
+
+Authentication happens in two places, and neither is the Playwright MCP config. The relay authenticates to the upstream NexaLayer SOCKS5 endpoint with the session credentials it read in memory. Playwright MCP connects only to `http://127.0.0.1:18080`, which does not ask for credentials.
+
+If the MCP browser still shows the direct exit, check these first:
+
+1. The MCP client arguments include `--config` with the absolute path of the file, and the client was restarted after the change.
+2. No `--proxy-server` argument or `PLAYWRIGHT_MCP_PROXY_SERVER` environment variable is set for Playwright MCP, because either one replaces the proxy in the config file.
+3. The relay process is still running and listening on the port in the config file.
+4. `ALL_PROXY` or `all_proxy` is not set to `socks5h://` for the browser process, as described in [the ALL_PROXY section](#why-does-all_proxy=socks5h//-cause-err_empty_response-in-chromium-or-playwright-mcp).
+
+If the browser cannot load the check service at all, confirm that the relay is running and that the NexaLayer session is still `active`.
+
+To stop the test, close the browser from the MCP client, or stop the MCP client. Then stop the relay process, which closes the local relay, and terminate the test session if you no longer need it. If you created the session through the NexaLayer MCP server, `nexalayer_terminate_session` does this; otherwise use the [Sessions API](/en/api/sessions#terminate-a-session). Leave sessions that you did not create for this test unchanged. Follow [How do I clean up the session after the browser closes?](#how-do-i-clean-up-the-session-after-the-browser-closes) for the full cleanup order.
+
 ## Why does an automated browser need a proxy spend cap?
 
 A Playwright loop can keep consuming paid proxy traffic after a model budget still looks healthy. A NexaLayer cap (`key_limit_usd` and a UTC `daily_limit_usd`) limits dollars spent on paid network proxy sessions. It does not count LLM tokens, model-gateway usage, or a hosted-browser run fee.
