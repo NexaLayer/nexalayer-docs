@@ -1,0 +1,21 @@
+/* Match the official homepage logo display size and nav height.
+   Official: .nav-logo img { height: 64px; width: 280px; object-fit: contain; }
+   Official .nav-inner vertical padding is 1rem, so the bar is ~98px.
+   Mintlify default is img.nav-logo.h-7 (28px) inside #navbar .h-16 (64px). */
+
+:root {
+  --mintlify-slot-header-height: 6.125rem; /* 98px */
+}
+
+img.nav-logo,
+img.nav-logo.h-7 {
+  height: 64px !important;
+  width: 280px !important;
+  max-width: none !important;
+  object-fit: contain !important;
+}
+
+#navbar .h-16 {
+  height: 98px !important;
+  min-height: 98px !important;
+}
