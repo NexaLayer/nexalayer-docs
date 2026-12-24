@@ -10,6 +10,11 @@
   "colors": {
     "primary": "#4F46E5"
   },
+  "analytics": {
+    "ga4": {
+      "measurementId": "G-GJW15TEGYN"
+    }
+  },
   "navigation": {
     "groups": [
       {
